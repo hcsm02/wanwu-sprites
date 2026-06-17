@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 import os
 import random
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
@@ -12,35 +15,112 @@ from .schemas import ActivityCard, ActivityContext
 
 load_dotenv()
 
-FALLBACK_ACTIVITIES: list[ActivityCard] = [
-    ActivityCard(
-        title="影子模仿",
-        tags=["5分钟", "家里", "不用材料"],
-        intro="用手做影子，让孩子模仿，再交换角色。",
-        steps=["找一面有光的墙", "你先做一个简单影子", "换孩子来做，你来模仿"],
-        question="哪个影子最好笑？",
-        record_prompt="孩子今天最有趣的反应是什么？",
-        sprite_tip="玩精灵建议：只做3轮就够，不用追求完美。",
-    ),
-    ActivityCard(
-        title="颜色寻宝",
-        tags=["10分钟", "家里", "不用材料"],
-        intro="一起找出3种颜色的物品，说说最喜欢哪一个。",
-        steps=["选一个颜色", "一起找3个同色物品", "让孩子选最喜欢的一个"],
-        question="这个颜色让你想到什么？",
-        record_prompt="孩子今天喜欢了什么颜色？为什么？",
-        sprite_tip="玩精灵建议：少找几个，保持轻松。",
-    ),
-    ActivityCard(
-        title="一分钟夸夸",
-        tags=["3分钟", "睡前", "不用材料"],
-        intro="你和孩子轮流说一句今天想夸对方的话。",
-        steps=["你先夸孩子一句", "孩子也夸你一句", "互相说谢谢"],
-        question="今天你最想感谢谁？",
-        record_prompt="孩子今天说了哪句话让你想记住？",
-        sprite_tip="玩精灵建议：说得简单真实，比说得漂亮更重要。",
-    ),
-]
+DATA_PATH = Path(__file__).with_name("data") / "activity_library.json"
+
+ANY_STATE = frozenset(
+    {
+        "随便推荐",
+        "精力旺盛",
+        "想安静些",
+        "情绪一般",
+        "Calm mode",
+        "Full energy",
+        "Need quiet",
+        "Moody",
+    }
+)
+
+
+@dataclass(frozen=True)
+class ActivityTemplate:
+    key: str
+    title: str
+    intro: str
+    steps: tuple[str, str, str]
+    question: str
+    record_prompt: str
+    sprite_tip: str
+    durations: frozenset[str]
+    locations: frozenset[str]
+    materials: frozenset[str]
+    child_states: frozenset[str]
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any], index: int) -> "ActivityTemplate":
+        return cls(
+            key=_read_string(payload, "key", index),
+            title=_read_string(payload, "title", index),
+            intro=_read_string(payload, "intro", index),
+            steps=_read_steps(payload, index),
+            question=_read_string(payload, "question", index),
+            record_prompt=_read_string(payload, "record_prompt", index),
+            sprite_tip=_read_string(payload, "sprite_tip", index),
+            durations=frozenset(_read_string_list(payload, "durations", index)),
+            locations=frozenset(_read_string_list(payload, "locations", index)),
+            materials=frozenset(_read_string_list(payload, "materials", index)),
+            child_states=frozenset(_read_string_list(payload, "child_states", index)),
+        )
+
+    def to_card(self, context: ActivityContext) -> ActivityCard:
+        return ActivityCard(
+            title=self.title,
+            tags=[context.duration, context.location, context.materials],
+            intro=self.intro,
+            steps=list(self.steps),
+            question=self.question,
+            record_prompt=self.record_prompt,
+            sprite_tip=self.sprite_tip,
+        )
+
+
+def _read_string(payload: dict[str, Any], field: str, index: int) -> str:
+    value = payload.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Invalid activity field '{field}' at index {index}")
+    return value.strip()
+
+
+def _read_string_list(payload: dict[str, Any], field: str, index: int) -> list[str]:
+    value = payload.get(field)
+    if not isinstance(value, list) or not value:
+        raise ValueError(f"Invalid activity list '{field}' at index {index}")
+
+    items: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError(f"Invalid item in '{field}' at index {index}")
+        items.append(item.strip())
+    return items
+
+
+def _read_steps(payload: dict[str, Any], index: int) -> tuple[str, str, str]:
+    steps = _read_string_list(payload, "steps", index)
+    if len(steps) != 3:
+        raise ValueError(f"Activity steps must contain exactly 3 items at index {index}")
+    return steps[0], steps[1], steps[2]
+
+
+def _load_library_payload() -> list[dict[str, Any]]:
+    with DATA_PATH.open("r", encoding="utf-8") as file:
+        payload = json.load(file)
+
+    if not isinstance(payload, list) or not payload:
+        raise ValueError("Activity library must be a non-empty JSON array.")
+
+    validated: list[dict[str, Any]] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            raise ValueError("Each activity library entry must be an object.")
+        validated.append(item)
+    return validated
+
+
+@lru_cache(maxsize=1)
+def get_activity_library() -> tuple[ActivityTemplate, ...]:
+    return tuple(
+        ActivityTemplate.from_payload(item, index)
+        for index, item in enumerate(_load_library_payload())
+    )
 
 
 def _get_ai_settings() -> tuple[str, str, str]:
@@ -62,69 +142,42 @@ def _get_client() -> OpenAI | None:
     return OpenAI(api_key=api_key)
 
 
-def _safe_json_loads(text: str) -> dict[str, Any] | None:
-    try:
-        start = text.find("{")
-        end = text.rfind("}")
-        if start == -1 or end == -1:
-            return None
-        return json.loads(text[start : end + 1])
-    except json.JSONDecodeError:
-        return None
+def _score_template(template: ActivityTemplate, context: ActivityContext) -> int:
+    score = 0
+
+    if context.duration in template.durations:
+        score += 4
+    if context.location in template.locations:
+        score += 4
+    if context.materials in template.materials:
+        score += 4
+    if context.child_state in template.child_states:
+        score += 2
+
+    if context.materials in {"不用材料", "No materials"} and context.materials not in template.materials:
+        score -= 3
+    if context.location in {"户外", "Outdoors"} and context.location not in template.locations:
+        score -= 3
+    if context.location in {"路上", "On the go"} and context.location not in template.locations:
+        score -= 2
+
+    return score
+
+
+def _choose_template(context: ActivityContext) -> ActivityTemplate:
+    ranked = sorted(
+        ((template, _score_template(template, context)) for template in get_activity_library()),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+
+    top_score = ranked[0][1]
+    top_candidates = [template for template, score in ranked if score == top_score]
+    return random.choice(top_candidates)
 
 
 def recommend_activity(context: ActivityContext) -> ActivityCard:
-    client = _get_client()
-    api_key, model, _ = _get_ai_settings()
-    if client is None or not api_key or not model:
-        return random.choice(FALLBACK_ACTIVITIES)
-
-    prompt = f"""
-你是一个亲子微活动推荐助手，产品角色叫“玩悟精灵”。请根据当前场景生成 1 个低门槛亲子活动。
-当前场景：
-- 时间：{context.duration}
-- 地点：{context.location}
-- 材料：{context.materials}
-- 孩子状态：{context.child_state}
-- 孩子年龄：{context.child_age or "未知"}
-
-要求：
-- 活动必须马上能做。
-- 不要像课程教案。
-- 步骤最多 3 步。
-- 总时长尽量 5-15 分钟。
-- 材料越少越好。
-- 给出 1 个亲子提问。
-- 给出 1 个记录提示。
-- 语言简洁、温和、适合手机端。
-只输出 JSON，不要输出 Markdown：
-{{
-  "title": "活动名",
-  "tags": ["5分钟", "家里", "不用材料"],
-  "intro": "一句话说明怎么玩",
-  "steps": ["步骤1", "步骤2", "步骤3"],
-  "question": "一个亲子提问",
-  "record_prompt": "一个记录提示",
-  "sprite_tip": "玩悟精灵的一句话提醒"
-}}
-"""
-
-    try:
-        response = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": "你只输出严格 JSON。"},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=0.8,
-        )
-        content = response.choices[0].message.content or ""
-        data = _safe_json_loads(content)
-        if data is None:
-            return random.choice(FALLBACK_ACTIVITIES)
-        return ActivityCard(**data)
-    except Exception:
-        return random.choice(FALLBACK_ACTIVITIES)
+    return _choose_template(context).to_card(context)
 
 
 def create_memory(activity_title: str, mood: str, one_line_note: str) -> str:
@@ -141,16 +194,16 @@ def create_memory(activity_title: str, mood: str, one_line_note: str) -> str:
         )
 
     prompt = f"""
-你是“悟精灵”，负责把家长的一句话记录整理成简短、真实、温和的亲子记忆。
+你是“忆精灵”，负责把家长的一句话记录整理成简短、真实、温和的亲子记忆。
 活动：{activity_title}
 孩子/家长感受：{mood}
 家长的一句话记录：{clean_note}
 
 要求：
-- 100-180 字。
-- 不夸张，不编造具体事实。
-- 重点保留真实感受、互动瞬间和可回看的记忆感。
-- 不要写成教育评价报告。
+- 100-180 字
+- 不夸张，不编造具体事实
+- 重点保留真实感受、互动瞬间和可回看的记忆感
+- 不要写成教育评价报告
 """
 
     try:

@@ -39,7 +39,7 @@ const DEFAULT_CONTEXT: UiContext = {
 }
 
 const durationLabels: Record<Locale, Record<DurationKey, string>> = {
-  zh: { '5': '5分钟', '10': '10分钟', '15': '15分钟' },
+  zh: { '5': '5 分钟', '10': '10 分钟', '15': '15 分钟' },
   en: { '5': '5 min', '10': '10 min', '15': '15 min' },
 }
 
@@ -54,7 +54,7 @@ const materialLabels: Record<Locale, Record<MaterialsKey, string>> = {
 }
 
 const childStateLabels: Record<Locale, Record<ChildStateKey, string>> = {
-  zh: { calm: '随便推荐', energy: '精力旺盛', quiet: '想安静', moody: '情绪不好' },
+  zh: { calm: '随便推荐', energy: '精力旺盛', quiet: '想安静些', moody: '情绪一般' },
   en: { calm: 'Calm mode', energy: 'Full energy', quiet: 'Need quiet', moody: 'Moody' },
 }
 
@@ -72,139 +72,156 @@ const childStateKeys: ChildStateKey[] = ['calm', 'energy', 'quiet', 'moody']
 const sampleActivities: Record<Locale, ActivityCard> = {
   zh: {
     title: '影子模仿',
-    tags: ['5分钟', '家里', '不用材料'],
-    intro: '用灯光在墙上玩影子，一人做动作，一人马上跟着学。',
-    steps: ['打开一盏灯，找一面空墙。', '一个人先做影子动作，另一个人跟着模仿。', '交换角色，看看谁的影子最搞笑。'],
-    question: '你觉得今天最像小动物的影子是哪一个？',
+    tags: ['5 分钟', '家里', '不用材料'],
+    intro: '关一盏灯也能开玩。一个人做动作，另一个人马上学，笑声会来得很快。',
+    steps: ['打开一盏灯，找一面空白的墙。', '一个人先做影子动作，另一个人跟着模仿。', '交换角色，看谁做出的影子最有趣。'],
+    question: '今天你们模仿出来的影子，最像哪种小动物？',
     record_prompt: '刚才哪一瞬间最让孩子笑出来？',
     sprite_tip: '我先帮你挑一张，简单一点，马上就能开始。',
   },
   en: {
     title: 'Shadow Mimic',
     tags: ['5 min', 'At home', 'No materials'],
-    intro: 'Make funny wall shadows together and copy each other’s shapes.',
+    intro: 'Turn one lamp into a tiny stage. One person leads, the other copies, and the room fills with giggles.',
     steps: [
       'Turn on a lamp and face a blank wall.',
       'One person makes a shadow shape and the other copies it.',
       'Swap roles and laugh at the silliest shadow.',
     ],
-    question: 'What is the funniest shadow your family can make today?',
+    question: 'What funny creature can your family make together today?',
     record_prompt: 'What tiny moment made your child laugh the most?',
-    sprite_tip: 'Here’s a fun one for you. Keep it simple and playful.',
+    sprite_tip: 'Here is a playful one. Easy to start, easy to enjoy.',
   },
 }
 
 const PLAY_SPRITE_SRC = '/sprites/play-sprite.png'
 const REFLECT_SPRITE_SRC = '/sprites/reflect-sprite.png'
+const DISPLAY_NAME = 'hcsm0'
 
 const localeCopy = {
   zh: {
-    heroSubtitle: '小活动，长记忆。',
-    heroSupport: '抽一张亲子活动卡，马上开始玩，再把一句话整理成值得回看的成长瞬间。',
+    eyebrow: '亲子活动 × 温柔记录',
+    heroTitle: '先玩一会，再把这一刻记下来。',
+    heroSubtitle: '万物小精灵会先帮你抽一张活动卡，再把一句话变成值得回看的亲子记忆。',
     switchZh: '中文',
     switchEn: 'English',
-    meetSprites: '认识精灵',
+    statusReady: '移动端优先',
+    statusFlow: '四步流程',
+    statusMemory: '自动生成记忆',
+    meetSprites: '认识两位精灵',
     playSprite: '玩精灵',
-    playSpriteRole: '活动',
+    playSpriteRole: '负责带你开始玩',
     reflectSprite: '忆精灵',
-    reflectSpriteRole: '记忆',
-    mission: '两个精灵，一个任务：多玩一点，多记一点。',
-    recentMemories: '最近记忆',
-    emptyMemories: '完成一次活动后，你们的亲子记忆会出现在这里。',
-    panelHome: '首页',
-    panelHomeCaption: '先抽一张卡。',
-    panelActivity: '活动卡',
-    panelActivityCaption: '三步以内，立刻开始。',
-    panelDoing: '进行 / 完成',
-    panelDoingCaption: '玩完就结束。',
-    panelReflect: '回忆',
-    panelReflectCaption: '把这一刻留下来。',
-    homePrompt: '今天玩什么？',
-    drawCard: '抽一张卡',
-    playBubble: '给你挑了个轻松好玩的。',
-    simpleSteps: '3步以内',
-    start: '开始',
+    reflectSpriteRole: '负责把当下记下来',
+    mission: '两个精灵，一套轻巧流程：抽卡、开玩、完成、记录。',
+    recentMemories: '最近的回忆',
+    emptyMemories: '完成一次活动后，你们的亲子小记忆会出现在这里。',
+    homeTab: '抽卡',
+    activityTab: '活动',
+    doingTab: '进行中',
+    reflectTab: '记录',
+    flowTitle: '今天怎么玩？',
+    flowTip: '中间是当前操作区，按顺序点下去就能完成一轮。',
+    contextTitle: '现在的状态',
+    drawCard: '抽一张活动卡',
+    drawHelp: '根据时长、地点和孩子状态来挑。',
+    activityTitle: '玩精灵挑好了',
+    stepTitle: '三步以内，立刻开始',
+    questionTitle: '一起想一想',
+    start: '开始玩',
     swap: '换一张',
-    niceJob: '太棒了！',
-    youDidIt: '你们完成啦。',
-    wellPlayed: '玩得真好',
-    done: '完成',
-    reflectBubble: '来，把这一刻记下来。',
-    howDidItFeel: '感觉怎么样？',
+    doingTitle: '玩得真不错',
+    doingSubtitle: '不用复杂流程，玩完就可以记录。',
+    done: '去记录这一刻',
+    reflectTitle: '把这次快乐留住',
+    reflectTip: '一句话就够，忆精灵会帮你整理成更完整的回忆。',
+    howDidItFeel: '这次感觉怎么样？',
     oneLineNote: '一句话记录',
     helpWrite: '帮我起个头',
-    save: '保存',
+    save: '保存记忆',
     saved: '已保存',
-    aiMemoryPreview: 'AI记忆预览',
-    tinyActivities: '小活动',
-    tinyActivitiesText: '精选、快速、好玩。',
+    aiMemoryPreview: 'AI 记忆预览',
+    saveHint: '保存后会出现在右侧最近回忆里。',
+    saveSuccess: '已经保存，这次的小瞬间留住了。',
+    tinyActivities: '轻量活动',
+    tinyActivitiesText: '不需要准备太多，也能马上开始。',
     familyTime: '陪伴时光',
-    familyTimeText: '随时随地一起玩。',
-    lastingMemories: '长记忆',
-    lastingMemoriesText: '把当下保存下来。',
-    kidFriendly: '亲子友好',
-    kidFriendlyText: '简单、安全、无干扰。',
-    drawError: '抽卡失败，请稍后重试。',
-    saveError: '保存失败，请稍后重试。',
+    familyTimeText: '适合家里、路上或户外的短活动。',
+    lastingMemories: '可回看的记忆',
+    lastingMemoriesText: '一行笔记，也能变成更完整的纪念。',
+    kidFriendly: '对家长友好',
+    kidFriendlyText: '流程清楚，操作简单，不会打断陪伴。',
+    drawError: '抽卡失败，请稍后再试。',
+    saveError: '保存失败，请稍后再试。',
     fallbackMemory: (title: string, prompt: string) => `你和孩子刚一起完成了《${title}》。${prompt}`,
     spriteMission: 'Wanwu Sprites',
   },
   en: {
-    heroSubtitle: 'Tiny activities, lasting memories.',
-    heroSupport: 'Draw one tiny activity card, play right away, and turn a one-line note into a keepsake.',
+    eyebrow: 'Tiny Play × Gentle Memory',
+    heroTitle: 'Play a little now, keep the moment for later.',
+    heroSubtitle: 'Wanwu Sprites helps you draw one simple activity, then turn a one-line note into a keepsake.',
     switchZh: '中文',
     switchEn: 'English',
-    meetSprites: 'Meet the Sprites',
+    statusReady: 'Mobile first',
+    statusFlow: '4-step flow',
+    statusMemory: 'Memory preview',
+    meetSprites: 'Meet the sprites',
     playSprite: 'Play Sprite',
-    playSpriteRole: 'Activities',
+    playSpriteRole: 'Picks what to play next',
     reflectSprite: 'Reflect Sprite',
-    reflectSpriteRole: 'Memories',
-    mission: 'Two sprites. One mission: play more, remember more.',
+    reflectSpriteRole: 'Helps you keep the moment',
+    mission: 'Two sprites, one light routine: draw, play, finish, remember.',
     recentMemories: 'Recent memories',
-    emptyMemories: 'Finish one activity and your keepsakes will appear here.',
-    panelHome: 'Home',
-    panelHomeCaption: 'Start with one card.',
-    panelActivity: 'Activity',
-    panelActivityCaption: 'Simple steps. Easy to start.',
-    panelDoing: 'During / Finish',
-    panelDoingCaption: 'Celebrate and complete.',
-    panelReflect: 'Reflection',
-    panelReflectCaption: 'Remember the moment.',
-    homePrompt: 'What should we play today?',
-    drawCard: 'Draw a Card',
-    playBubble: 'Here’s a fun one for you!',
-    simpleSteps: '3 simple steps',
-    start: 'Start',
-    swap: 'Swap',
-    niceJob: 'Nice job!',
-    youDidIt: 'You did it.',
-    wellPlayed: 'Well played!',
-    done: 'Done',
-    reflectBubble: 'Let’s capture this memory.',
+    emptyMemories: 'Finish one activity and your family keepsakes will show up here.',
+    homeTab: 'Draw',
+    activityTab: 'Activity',
+    doingTab: 'Finish',
+    reflectTab: 'Reflect',
+    flowTitle: 'What should we play today?',
+    flowTip: 'The middle panel is the live screen. Move step by step to finish one full round.',
+    contextTitle: 'Current context',
+    drawCard: 'Draw an activity',
+    drawHelp: 'Choose based on time, place, and your child’s mood.',
+    activityTitle: 'Play Sprite picked one',
+    stepTitle: 'Three steps and you are in',
+    questionTitle: 'A tiny prompt',
+    start: 'Start now',
+    swap: 'Swap card',
+    doingTitle: 'That went well',
+    doingSubtitle: 'No long flow. Once you finish playing, you can save the moment.',
+    done: 'Save this moment',
+    reflectTitle: 'Keep this tiny memory',
+    reflectTip: 'One short line is enough. Reflect Sprite helps shape it into a fuller keepsake.',
     howDidItFeel: 'How did it feel?',
     oneLineNote: 'One-line note',
-    helpWrite: 'Help me write it',
-    save: 'Save',
+    helpWrite: 'Start for me',
+    save: 'Save memory',
     saved: 'Saved',
     aiMemoryPreview: 'AI memory preview',
+    saveHint: 'After saving, it appears in the recent memory list.',
+    saveSuccess: 'Saved. This tiny family moment now has a place to return to.',
     tinyActivities: 'Tiny activities',
-    tinyActivitiesText: 'Curated, quick, and fun.',
+    tinyActivitiesText: 'Quick to start, light to prepare, easy to repeat.',
     familyTime: 'Family time',
-    familyTimeText: 'Play together, anywhere.',
-    lastingMemories: 'Lasting memories',
-    lastingMemoriesText: 'Capture and cherish.',
-    kidFriendly: 'Kid friendly',
-    kidFriendlyText: 'Simple, safe, and ad-free.',
+    familyTimeText: 'Made for at home, on the go, or a small outdoor pause.',
+    lastingMemories: 'Keepsake moments',
+    lastingMemoriesText: 'A short note can still become a meaningful memory.',
+    kidFriendly: 'Parent friendly',
+    kidFriendlyText: 'Clear flow, simple actions, no heavy setup.',
     drawError: 'Failed to draw a card. Please try again.',
     saveError: 'Failed to save this memory.',
-    fallbackMemory: (title: string, prompt: string) => `You and your child tried "${title}" together. ${prompt}`,
+    fallbackMemory: (title: string, prompt: string) => `You and your child just finished "${title}". ${prompt}`,
     spriteMission: 'Wanwu Sprites',
   },
 } as const
 
+const stageKeys: Array<Exclude<Stage, 'memory'>> = ['home', 'activity', 'doing', 'reflect']
+
 export default function App() {
-  const [locale, setLocale] = useState<Locale>('zh')
+  const locale: Locale = 'zh'
   const [stage, setStage] = useState<Stage>('home')
+  const [openPanel, setOpenPanel] = useState<'about' | 'memories' | null>(null)
+  const [openUserMenu, setOpenUserMenu] = useState(false)
   const [context, setContext] = useState<UiContext>(DEFAULT_CONTEXT)
   const [activity, setActivity] = useState<ActivityCard | null>(null)
   const [records, setRecords] = useState<ActivityRecord[]>([])
@@ -215,13 +232,39 @@ export default function App() {
   const [error, setError] = useState('')
 
   const copy = localeCopy[locale]
-  const latestRecords = useMemo(() => records.slice(0, 3), [records])
+  const latestRecords = useMemo(() => records.slice(0, 4), [records])
   const activeActivity = activity ?? sampleActivities[locale]
-  const activeStageIndex = stage === 'memory' ? 4 : ['home', 'activity', 'doing', 'reflect'].indexOf(stage) + 1
+  const activeStage: Exclude<Stage, 'memory'> = stage === 'memory' ? 'reflect' : stage
+  const activeStageIndex = stageKeys.indexOf(activeStage) + 1
   const memoryPreview = lastRecord?.ai_memory || copy.fallbackMemory(activeActivity.title, note || activeActivity.record_prompt)
 
   useEffect(() => {
-    refreshRecords()
+    void refreshRecords()
+  }, [])
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1040px)')
+
+    function handleViewportChange(event: MediaQueryListEvent | MediaQueryList) {
+      if (event.matches) {
+        setOpenPanel(null)
+      }
+    }
+
+    handleViewportChange(mediaQuery)
+
+    const listener = (event: MediaQueryListEvent) => handleViewportChange(event)
+    mediaQuery.addEventListener('change', listener)
+    return () => mediaQuery.removeEventListener('change', listener)
+  }, [])
+
+  useEffect(() => {
+    function handleWindowClick() {
+      setOpenUserMenu(false)
+    }
+
+    window.addEventListener('click', handleWindowClick)
+    return () => window.removeEventListener('click', handleWindowClick)
   }, [])
 
   async function refreshRecords() {
@@ -229,7 +272,7 @@ export default function App() {
       const result = await listRecords()
       setRecords(result)
     } catch {
-      // Ignore history fetch failures in the visual demo.
+      // Ignore history fetch failures in the UI demo.
     }
   }
 
@@ -288,475 +331,406 @@ export default function App() {
   }
 
   return (
-    <main className="showcase-shell">
-      <div className="backdrop-stars" aria-hidden="true">
-        <span className="star a">✦</span>
-        <span className="star b">✦</span>
-        <span className="star c">✦</span>
-        <span className="star d">✦</span>
-      </div>
+    <main className="app-shell">
+      <div className="page-glow page-glow-left" aria-hidden="true" />
+      <div className="page-glow page-glow-right" aria-hidden="true" />
 
-      <section className="brand-hero">
-        <div className="brand-copy">
-          <div className="locale-switch" role="tablist" aria-label="Language switch">
-            <button className={locale === 'zh' ? 'active' : ''} onClick={() => setLocale('zh')}>
-              {copy.switchZh}
-            </button>
-            <button className={locale === 'en' ? 'active' : ''} onClick={() => setLocale('en')}>
-              {copy.switchEn}
-            </button>
+      <section className="topbar-shell">
+        <div className="topbar-main">
+          <div className="topbar-brand">
+            <div className="brand-lockup compact">
+              <span className="brand-mark">Wanwu</span>
+              <span className="brand-spark">Sprites</span>
+            </div>
+            <p className="topbar-tagline">{copy.heroTitle}</p>
           </div>
 
-          <div className="wordmark">
-            <span className="wordmark-dark">Wanwu</span>
-            <span className="wordmark-rainbow">Sprites</span>
+          <div className="user-menu-wrap" onClick={(event) => event.stopPropagation()}>
+            <button className="user-menu-trigger" onClick={() => setOpenUserMenu((current) => !current)}>
+              <span className="user-avatar">{DISPLAY_NAME.slice(0, 1).toUpperCase()}</span>
+              <span className="user-name">{DISPLAY_NAME}</span>
+            </button>
+
+            {openUserMenu && (
+              <div className="user-menu-dropdown">
+                <button className="user-menu-item" onClick={() => setOpenUserMenu(false)}>
+                  设置
+                </button>
+                <button className="user-menu-item danger" onClick={() => setOpenUserMenu(false)}>
+                  退出登录
+                </button>
+              </div>
+            )}
           </div>
-          <p className="hero-subtitle">{copy.heroSubtitle}</p>
-          <p className="hero-support">{copy.heroSupport}</p>
         </div>
 
-        <div className="hero-sprites" aria-hidden="true">
-          <div className="sprite-orbit play">
-            <PlaySprite size="hero" />
-          </div>
-          <div className="sprite-orbit reflect">
-            <ReflectSprite size="hero" />
-          </div>
+        <div className="topbar-subnav">
+          <button className="about-trigger" onClick={() => setOpenPanel('about')}>
+            先了解一下
+          </button>
+          <button className="memory-trigger" onClick={() => setOpenPanel('memories')}>
+            <ReflectSprite size="small" />
+            <span>{copy.recentMemories}</span>
+          </button>
         </div>
       </section>
 
       {error && <div className="error-banner">{error}</div>}
 
-      <section className="poster-board">
-        <aside className="sprite-rail">
-          <div className="rail-card">
-            <h2>{copy.meetSprites}</h2>
-            <div className="rail-divider">★</div>
-
-            <div className="sprite-profile">
-              <div className="sprite-circle warm">
-                <PlaySprite size="medium" />
-              </div>
-              <div>
-                <h3>{copy.playSprite}</h3>
-                <p>{copy.playSpriteRole}</p>
-              </div>
+      <section className="app-grid single-column">
+        <div className="flow-panel">
+          <div className="flow-head">
+            <div>
+              <h2>{copy.flowTitle}</h2>
+              <p>{copy.flowTip}</p>
             </div>
-
-            <div className="sprite-profile">
-              <div className="sprite-circle cool">
-                <ReflectSprite size="medium" />
-              </div>
-              <div>
-                <h3>{copy.reflectSprite}</h3>
-                <p>{copy.reflectSpriteRole}</p>
-              </div>
-            </div>
-
-            <div className="mission-chip">
-              <Heart size={16} />
-              <span>{copy.mission}</span>
+            <div className="step-indicator">
+              <span>{activeStageIndex}</span>
+              <small>/ 4</small>
             </div>
           </div>
 
-          <div className="rail-card memories-card">
-            <div className="rail-card-head">
-              <h2>{copy.recentMemories}</h2>
-              <ReflectSprite size="tiny" />
-            </div>
-            {latestRecords.length === 0 ? (
-              <p className="rail-empty">{copy.emptyMemories}</p>
-            ) : (
-              <div className="memory-stack">
-                {latestRecords.map((record) => (
-                  <article key={record.id} className="memory-stack-item">
-                    <strong>{record.activity_title}</strong>
-                    <p>{record.ai_memory}</p>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        </aside>
-
-        <div className="interactive-stage">
-          <div className="main-device-column">
-            <div className="experience-copy">
-              <h2>{copy.panelHome} → {copy.panelReflect}</h2>
-              <p>{locale === 'zh' ? '现在是可操作版本：中间只有一个当前页面，按流程逐步切换。' : 'This is now a usable flow: one active screen in the middle, switching step by step.'}</p>
-            </div>
-
-            <PhoneFrame
-              title={
-                activeStageIndex === 1
-                  ? copy.spriteMission
-                  : activeStageIndex === 2
-                    ? copy.playSprite
-                    : activeStageIndex === 3
-                      ? activeActivity.title
-                      : copy.reflectSprite
-              }
-              tone={activeStageIndex === 4 ? 'cool' : 'warm'}
-            >
-              {activeStageIndex === 1 && (
-                <HomePhone
-                  locale={locale}
-                  prompt={copy.homePrompt}
-                  drawLabel={copy.drawCard}
-                  context={context}
-                  loading={loading}
-                  onDraw={() => drawCard()}
-                  onContextChange={updateContext}
-                />
-              )}
-
-              {activeStageIndex === 2 && (
-                <ActivityPhone
-                  locale={locale}
-                  bubble={copy.playBubble}
-                  stepsLabel={copy.simpleSteps}
-                  startLabel={copy.start}
-                  swapLabel={copy.swap}
-                  activity={activeActivity}
-                  loading={loading}
-                  onSwap={() => drawCard()}
-                  onStart={() => setStage('doing')}
-                  ready={activity !== null}
-                />
-              )}
-
-              {activeStageIndex === 3 && (
-                <DoingPhone
-                  niceJob={copy.niceJob}
-                  youDidIt={copy.youDidIt}
-                  wellPlayed={copy.wellPlayed}
-                  doneLabel={copy.done}
-                  activity={activeActivity}
-                  onDone={() => setStage('reflect')}
-                />
-              )}
-
-              {activeStageIndex === 4 && (
-                <ReflectPhone
-                  locale={locale}
-                  bubble={copy.reflectBubble}
-                  feelingLabel={copy.howDidItFeel}
-                  noteLabel={copy.oneLineNote}
-                  helpLabel={copy.helpWrite}
-                  saveLabel={copy.save}
-                  savedLabel={copy.saved}
-                  previewLabel={copy.aiMemoryPreview}
-                  activity={activeActivity}
-                  mood={mood}
-                  note={note}
-                  memoryPreview={memoryPreview}
-                  loading={loading}
-                  saved={stage === 'memory'}
-                  onMoodChange={setMood}
-                  onNoteChange={setNote}
-                  onFillPrompt={fillPrompt}
-                  onSave={saveReflection}
-                />
-              )}
-            </PhoneFrame>
-          </div>
-
-          <aside className="stage-dock">
-            <StagePreview
+          <nav className="stage-tabs" aria-label="Flow steps">
+            <StageTab
+              active={activeStage === 'home'}
               number={1}
-              label={copy.panelHome}
-              caption={copy.panelHomeCaption}
-              active={activeStageIndex === 1}
+              label={copy.homeTab}
               onClick={() => setStage('home')}
             />
-            <StagePreview
+            <StageTab
+              active={activeStage === 'activity'}
               number={2}
-              label={copy.panelActivity}
-              caption={copy.panelActivityCaption}
-              active={activeStageIndex === 2}
+              label={copy.activityTab}
               onClick={() => setStage('activity')}
             />
-            <StagePreview
+            <StageTab
+              active={activeStage === 'doing'}
               number={3}
-              label={copy.panelDoing}
-              caption={copy.panelDoingCaption}
-              active={activeStageIndex === 3}
+              label={copy.doingTab}
               onClick={() => setStage('doing')}
             />
-            <StagePreview
+            <StageTab
+              active={activeStage === 'reflect'}
               number={4}
-              label={copy.panelReflect}
-              caption={copy.panelReflectCaption}
-              active={activeStageIndex === 4}
-              onClick={() => setStage(stage === 'memory' ? 'memory' : 'reflect')}
+              label={copy.reflectTab}
+              onClick={() => setStage('reflect')}
             />
-          </aside>
+          </nav>
+
+          <div className="stage-frame">
+            {activeStage === 'home' && (
+              <HomeStage
+                locale={locale}
+                copy={copy}
+                context={context}
+                loading={loading}
+                onDraw={() => drawCard()}
+                onContextChange={updateContext}
+              />
+            )}
+
+            {activeStage === 'activity' && (
+              <ActivityStage
+                activity={activeActivity}
+                copy={copy}
+                loading={loading}
+                ready={activity !== null}
+                onSwap={() => drawCard()}
+                onStart={() => setStage('doing')}
+              />
+            )}
+
+            {activeStage === 'doing' && (
+              <DoingStage activity={activeActivity} copy={copy} onDone={() => setStage('reflect')} />
+            )}
+
+            {activeStage === 'reflect' && (
+              <ReflectStage
+                locale={locale}
+                copy={copy}
+                activity={activeActivity}
+                mood={mood}
+                note={note}
+                memoryPreview={memoryPreview}
+                loading={loading}
+                saved={stage === 'memory'}
+                onMoodChange={setMood}
+                onNoteChange={setNote}
+                onFillPrompt={fillPrompt}
+                onSave={saveReflection}
+              />
+            )}
+          </div>
         </div>
       </section>
 
-      <section className="value-strip">
-        <FeatureItem icon={<Wand2 size={18} />} title={copy.tinyActivities} text={copy.tinyActivitiesText} />
-        <FeatureItem icon={<Heart size={18} />} title={copy.familyTime} text={copy.familyTimeText} />
-        <FeatureItem icon={<Sparkles size={18} />} title={copy.lastingMemories} text={copy.lastingMemoriesText} />
-        <FeatureItem icon={<Check size={18} />} title={copy.kidFriendly} text={copy.kidFriendlyText} />
-      </section>
+      {openPanel && (
+        <div className="drawer-backdrop" onClick={() => setOpenPanel(null)}>
+          <div className="mobile-drawer" onClick={(event) => event.stopPropagation()}>
+            <div className="drawer-handle" />
+            <div className="drawer-head">
+              <strong>{openPanel === 'about' ? '关于 Wanwu Sprites' : copy.recentMemories}</strong>
+              <button className="drawer-close" onClick={() => setOpenPanel(null)}>
+                关闭
+              </button>
+            </div>
+
+            {openPanel === 'about' ? (
+              <section className="about-sheet">
+                <div className="about-hero">
+                  <div className="about-copy">
+                    <span className="eyebrow">{copy.eyebrow}</span>
+                    <h2>{copy.heroTitle}</h2>
+                    <p>{copy.heroSubtitle}</p>
+                    <div className="hero-status">
+                      <StatusPill>{copy.statusReady}</StatusPill>
+                      <StatusPill>{copy.statusMemory}</StatusPill>
+                    </div>
+                  </div>
+                  <div className="about-art" aria-hidden="true">
+                    <div className="hero-burst hero-burst-warm" />
+                    <div className="hero-burst hero-burst-cool" />
+                    <div className="sprite-note sprite-note-play">
+                      <strong>{copy.playSprite}</strong>
+                      <p>{copy.playSpriteRole}</p>
+                    </div>
+                    <div className="sprite-note sprite-note-reflect">
+                      <strong>{copy.reflectSprite}</strong>
+                      <p>{copy.reflectSpriteRole}</p>
+                    </div>
+                    <div className="hero-sprite hero-sprite-play">
+                      <PlaySprite size="hero" />
+                    </div>
+                    <div className="hero-sprite hero-sprite-reflect">
+                      <ReflectSprite size="hero" />
+                    </div>
+                  </div>
+                </div>
+
+                <section className="value-strip inside-sheet">
+                  <FeatureItem icon={<Wand2 size={18} />} title={copy.tinyActivities} text={copy.tinyActivitiesText} />
+                  <FeatureItem icon={<Heart size={18} />} title={copy.familyTime} text={copy.familyTimeText} />
+                  <FeatureItem icon={<Sparkles size={18} />} title={copy.lastingMemories} text={copy.lastingMemoriesText} />
+                  <FeatureItem icon={<Check size={18} />} title={copy.kidFriendly} text={copy.kidFriendlyText} />
+                </section>
+              </section>
+            ) : (
+              <section className="info-card memory-card mobile-drawer-card">
+                <div className="card-head">
+                  <h3>{copy.recentMemories}</h3>
+                </div>
+
+                {latestRecords.length === 0 ? (
+                  <p className="empty-state">{copy.emptyMemories}</p>
+                ) : (
+                  <div className="memory-list">
+                    {latestRecords.map((record) => (
+                      <article key={record.id} className="memory-item">
+                        <div className="memory-item-head">
+                          <strong>{record.activity_title}</strong>
+                          <span>{formatRecordTime(record.created_at, locale)}</span>
+                        </div>
+                        <p>{record.ai_memory}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   )
 }
 
-function StagePreview({
-  number,
-  label,
-  caption,
-  active,
-  onClick,
-}: {
-  number: number
-  label: string
-  caption: string
-  active: boolean
-  onClick: () => void
-}) {
-  return (
-    <button className={`stage-preview ${active ? 'active' : ''}`} onClick={onClick}>
-      <div className="phone-step">{number}</div>
-      <div>
-        <strong>{label}</strong>
-        <p>{caption}</p>
-      </div>
-    </button>
-  )
-}
-
-function PhoneFrame({
-  title,
-  tone,
-  children,
-}: {
-  title: string
-  tone: 'warm' | 'cool'
-  children: ReactNode
-}) {
-  return (
-    <div className={`device-shell app-surface ${tone}`}>
-      <div className="device-screen surface-screen">
-        <div className="device-status surface-header">
-          <span className="surface-brand">Wanwu Sprites</span>
-          <span className="surface-title">{title}</span>
-          <span className="surface-menu">⋯</span>
-        </div>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function HomePhone({
+function HomeStage({
   locale,
-  prompt,
-  drawLabel,
+  copy,
   context,
   loading,
   onDraw,
   onContextChange,
 }: {
   locale: Locale
-  prompt: string
-  drawLabel: string
+  copy: (typeof localeCopy)[Locale]
   context: UiContext
   loading: boolean
   onDraw: () => void
   onContextChange: <K extends keyof UiContext>(key: K, value: UiContext[K]) => void
 }) {
   return (
-    <div className="phone-screen home-phone">
-      <div className="mini-brand">
-        <div className="mini-wordmark">
-          <span>Wanwu</span>
-          <span>Sprites</span>
+    <div className="stage-content home-stage">
+      <div className="stage-banner warm">
+        <div className="stage-banner-copy">
+          <span className="stage-kicker">{copy.homeTab}</span>
+          <h3>{copy.contextTitle}</h3>
+          <p>{copy.drawHelp}</p>
         </div>
-        <button className="mini-menu" type="button" aria-label="Open menu">
-          ≡
-        </button>
-      </div>
-
-      <div className="sky-stage">
-        <div className="cloud cloud-left" />
-        <div className="cloud cloud-right" />
         <PlaySprite size="large" />
       </div>
 
-      <section className="prompt-card">
-        <h2>{prompt}</h2>
-        <button className="cta-button" onClick={onDraw} disabled={loading}>
-          {loading ? <Loader2 className="spin" size={18} /> : <Wand2 size={18} />}
-          {drawLabel}
-        </button>
-      </section>
-
-      <ChipGroup
-        icon={<Clock3 size={14} />}
-        value={context.duration}
-        options={durationKeys.map((key) => ({ key, label: durationLabels[locale][key] }))}
-        onChange={(value) => onContextChange('duration', value)}
-      />
-      <ChipGroup
-        icon={<MapPinHouse size={14} />}
-        value={context.location}
-        options={locationKeys.map((key) => ({ key, label: locationLabels[locale][key] }))}
-        onChange={(value) => onContextChange('location', value)}
-      />
-      <ChipGroup
-        icon={<Leaf size={14} />}
-        value={context.materials}
-        options={materialKeys.map((key) => ({ key, label: materialLabels[locale][key] }))}
-        onChange={(value) => onContextChange('materials', value)}
-      />
-      <ChipGroup
-        icon={<MoonStar size={14} />}
-        value={context.childState}
-        options={childStateKeys.map((key) => ({ key, label: childStateLabels[locale][key] }))}
-        onChange={(value) => onContextChange('childState', value)}
-      />
-    </div>
-  )
-}
-
-function ActivityPhone({
-  bubble,
-  stepsLabel,
-  startLabel,
-  swapLabel,
-  activity,
-  loading,
-  onSwap,
-  onStart,
-  ready,
-}: {
-  locale: Locale
-  bubble: string
-  stepsLabel: string
-  startLabel: string
-  swapLabel: string
-  activity: ActivityCard
-  loading: boolean
-  onSwap: () => void
-  onStart: () => void
-  ready: boolean
-}) {
-  return (
-    <div className="phone-screen activity-phone">
-      <div className="speech-row">
-        <PlaySprite size="small" />
-        <div className="speech-bubble">{bubble}</div>
+      <div className="filter-stack">
+        <FilterGroup
+          icon={<Clock3 size={15} />}
+          label={locale === 'zh' ? '时长' : 'Time'}
+          value={context.duration}
+          options={durationKeys.map((key) => ({ key, label: durationLabels[locale][key] }))}
+          onChange={(value) => onContextChange('duration', value)}
+        />
+        <FilterGroup
+          icon={<MapPinHouse size={15} />}
+          label={locale === 'zh' ? '地点' : 'Place'}
+          value={context.location}
+          options={locationKeys.map((key) => ({ key, label: locationLabels[locale][key] }))}
+          onChange={(value) => onContextChange('location', value)}
+        />
+        <FilterGroup
+          icon={<Leaf size={15} />}
+          label={locale === 'zh' ? '材料' : 'Materials'}
+          value={context.materials}
+          options={materialKeys.map((key) => ({ key, label: materialLabels[locale][key] }))}
+          onChange={(value) => onContextChange('materials', value)}
+        />
+        <FilterGroup
+          icon={<MoonStar size={15} />}
+          label={locale === 'zh' ? '状态' : 'Mood'}
+          value={context.childState}
+          options={childStateKeys.map((key) => ({ key, label: childStateLabels[locale][key] }))}
+          onChange={(value) => onContextChange('childState', value)}
+        />
       </div>
 
-      <section className="activity-card">
-        <h2>{activity.title}</h2>
-        <div className="cover-scene">
-          <div className="cover-shadow child">◖</div>
-          <div className="cover-shadow bunny">🐰</div>
-        </div>
-
-        <div className="pill-row">
-          {activity.tags.slice(0, 3).map((tag) => (
-            <span className="meta-pill" key={tag}>
-              {tag}
-            </span>
-          ))}
-        </div>
-
-        <div className="steps-copy">
-          <p className="kicker">{stepsLabel}</p>
-          {activity.steps.slice(0, 3).map((step, index) => (
-            <div className="step-line" key={step}>
-              <span>{index + 1}</span>
-              <p>{step}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="question-callout">
-          <Sparkles size={16} />
-          <p>{activity.question}</p>
-        </div>
-      </section>
-
-      <div className="double-actions">
-        <button className="cta-button small" onClick={onStart} disabled={!ready}>
-          {startLabel}
-        </button>
-        <button className="ghost-button small" onClick={onSwap} disabled={loading}>
-          {loading ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />}
-          {swapLabel}
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function DoingPhone({
-  niceJob,
-  youDidIt,
-  wellPlayed,
-  doneLabel,
-  activity,
-  onDone,
-}: {
-  niceJob: string
-  youDidIt: string
-  wellPlayed: string
-  doneLabel: string
-  activity: ActivityCard
-  onDone: () => void
-}) {
-  return (
-    <div className="phone-screen doing-phone">
-      <div className="success-stars" aria-hidden="true">
-        ✦ ✦ ✦
-      </div>
-      <div className="finish-copy">
-        <h2>{niceJob}</h2>
-        <p>{youDidIt}</p>
-      </div>
-
-      <div className="family-wall">
-        <div className="kid big" />
-        <div className="kid small" />
-        <div className="wall-shadow fox" />
-      </div>
-
-      <div className="done-badge">
-        <Sparkles size={16} />
-        <span>{wellPlayed}</span>
-      </div>
-
-      <div className="tiny-step-list">
-        {activity.steps.slice(0, 3).map((step, index) => (
-          <div className="mini-step" key={step}>
-            <strong>{index + 1}</strong>
-            <span>{step}</span>
-          </div>
-        ))}
-      </div>
-
-      <button className="cta-button finish" onClick={onDone}>
-        <Check size={18} />
-        {doneLabel}
+      <button className="primary-button" onClick={onDraw} disabled={loading}>
+        {loading ? <Loader2 className="spin" size={18} /> : <Wand2 size={18} />}
+        {copy.drawCard}
       </button>
     </div>
   )
 }
 
-function ReflectPhone({
+function ActivityStage({
+  activity,
+  copy,
+  loading,
+  ready,
+  onSwap,
+  onStart,
+}: {
+  activity: ActivityCard
+  copy: (typeof localeCopy)[Locale]
+  loading: boolean
+  ready: boolean
+  onSwap: () => void
+  onStart: () => void
+}) {
+  return (
+    <div className="stage-content">
+      <div className="stage-banner warm compact">
+        <div className="stage-banner-copy">
+          <span className="stage-kicker">{copy.activityTab}</span>
+          <h3>{copy.activityTitle}</h3>
+          <p>{activity.sprite_tip}</p>
+        </div>
+        <PlaySprite size="medium" />
+      </div>
+
+      <section className="content-card">
+        <h3>{activity.title}</h3>
+        <p className="content-intro">{activity.intro}</p>
+
+        <div className="tag-row">
+          {activity.tags.slice(0, 3).map((tag) => (
+            <span className="tag-pill" key={tag}>
+              {tag}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      <section className="content-card">
+        <div className="section-headline">
+          <span className="stage-kicker">{copy.stepTitle}</span>
+        </div>
+
+        <div className="step-list">
+          {activity.steps.slice(0, 3).map((step, index) => (
+            <div className="step-item" key={step}>
+              <span>{index + 1}</span>
+              <p>{step}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="content-card soft-card">
+        <div className="question-row">
+          <Sparkles size={16} />
+          <div>
+            <span className="stage-kicker">{copy.questionTitle}</span>
+            <p>{activity.question}</p>
+          </div>
+        </div>
+      </section>
+
+      <div className="button-row">
+        <button className="primary-button" onClick={onStart} disabled={!ready}>
+          {copy.start}
+        </button>
+        <button className="secondary-button" onClick={onSwap} disabled={loading}>
+          {loading ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />}
+          {copy.swap}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function DoingStage({
+  activity,
+  copy,
+  onDone,
+}: {
+  activity: ActivityCard
+  copy: (typeof localeCopy)[Locale]
+  onDone: () => void
+}) {
+  return (
+    <div className="stage-content">
+      <div className="stage-banner celebration">
+        <div className="celebration-sprites" aria-hidden="true">
+          <PlaySprite size="medium" />
+          <ReflectSprite size="small" />
+        </div>
+        <div className="stage-banner-copy">
+          <span className="stage-kicker">{copy.doingTab}</span>
+          <h3>{copy.doingTitle}</h3>
+          <p>{copy.doingSubtitle}</p>
+        </div>
+      </div>
+
+      <section className="content-card">
+        <div className="step-list">
+          {activity.steps.slice(0, 3).map((step, index) => (
+            <div className="step-item" key={step}>
+              <span>{index + 1}</span>
+              <p>{step}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <button className="primary-button" onClick={onDone}>
+        <Check size={18} />
+        {copy.done}
+      </button>
+    </div>
+  )
+}
+
+function ReflectStage({
   locale,
-  bubble,
-  feelingLabel,
-  noteLabel,
-  helpLabel,
-  saveLabel,
-  savedLabel,
-  previewLabel,
+  copy,
   activity,
   mood,
   note,
@@ -769,13 +743,7 @@ function ReflectPhone({
   onSave,
 }: {
   locale: Locale
-  bubble: string
-  feelingLabel: string
-  noteLabel: string
-  helpLabel: string
-  saveLabel: string
-  savedLabel: string
-  previewLabel: string
+  copy: (typeof localeCopy)[Locale]
   activity: ActivityCard
   mood: MoodKey
   note: string
@@ -788,14 +756,25 @@ function ReflectPhone({
   onSave: () => void
 }) {
   return (
-    <div className="phone-screen reflect-phone">
-      <div className="speech-row cool">
-        <ReflectSprite size="small" />
-        <div className="speech-bubble cool">{bubble}</div>
+    <div className="stage-content">
+      <div className="stage-banner cool compact">
+        <div className="stage-banner-copy">
+          <span className="stage-kicker">{copy.reflectTab}</span>
+          <h3>{copy.reflectTitle}</h3>
+          <p>{copy.reflectTip}</p>
+        </div>
+        <ReflectSprite size="medium" />
       </div>
 
-      <div className="reflect-section">
-        <div className="section-label">{feelingLabel}</div>
+      {saved && (
+        <div className="success-banner">
+          <Check size={16} />
+          <span>{copy.saveSuccess}</span>
+        </div>
+      )}
+
+      <section className="content-card">
+        <label className="form-label">{copy.howDidItFeel}</label>
         <div className="mood-row">
           {moodKeys.map((option) => (
             <button
@@ -808,8 +787,8 @@ function ReflectPhone({
           ))}
         </div>
 
-        <label className="section-label" htmlFor="note">
-          {noteLabel}
+        <label className="form-label" htmlFor="note">
+          {copy.oneLineNote}
         </label>
         <textarea
           id="note"
@@ -818,55 +797,110 @@ function ReflectPhone({
           placeholder={activity.record_prompt}
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onNoteChange(event.target.value)}
         />
-        <div className="note-counter">{note.length}/80</div>
-
-        <div className="memory-preview-box">
-          <div className="preview-head">
-            <Sparkles size={14} />
-            <span>{previewLabel}</span>
-          </div>
-          <p>{memoryPreview}</p>
+        <div className="input-meta">
+          <span>{copy.saveHint}</span>
+          <strong>{note.length}/80</strong>
         </div>
-      </div>
+      </section>
 
-      <div className="double-actions">
-        <button className="ghost-button blue" onClick={onFillPrompt}>
-          {helpLabel}
+      <section className="content-card preview-card">
+        <div className="preview-head">
+          <Sparkles size={14} />
+          <span>{copy.aiMemoryPreview}</span>
+        </div>
+        <p>{memoryPreview}</p>
+      </section>
+
+      <div className="button-row">
+        <button className="secondary-button cool" onClick={onFillPrompt}>
+          {copy.helpWrite}
         </button>
-        <button className="save-button" onClick={onSave} disabled={loading}>
+        <button className="primary-button cool" onClick={onSave} disabled={loading}>
           {loading ? <Loader2 className="spin" size={16} /> : <Heart size={16} />}
-          {saved ? savedLabel : saveLabel}
+          {saved ? copy.saved : copy.save}
         </button>
       </div>
     </div>
   )
 }
 
-function ChipGroup<T extends string>({
+function StageTab({
+  active,
+  number,
+  label,
+  onClick,
+}: {
+  active: boolean
+  number: number
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button className={`stage-tab ${active ? 'active' : ''}`} onClick={onClick}>
+      <span>{number}</span>
+      <strong>{label}</strong>
+    </button>
+  )
+}
+
+function FilterGroup<T extends string>({
   icon,
+  label,
   value,
   options,
   onChange,
 }: {
   icon: ReactNode
+  label: string
   value: T
   options: Array<{ key: T; label: string }>
   onChange: (value: T) => void
 }) {
   return (
-    <div className="chip-row">
-      {options.map((option) => (
-        <button
-          key={option.key}
-          className={`context-chip ${option.key === value ? 'active' : ''}`}
-          onClick={() => onChange(option.key)}
-        >
-          {icon}
-          <span>{option.label}</span>
-        </button>
-      ))}
+    <section className="filter-card">
+      <div className="filter-head">
+        <span className="filter-icon">{icon}</span>
+        <strong>{label}</strong>
+      </div>
+      <div className="chip-row">
+        {options.map((option) => (
+          <button
+            key={option.key}
+            className={`choice-chip ${option.key === value ? 'active' : ''}`}
+            onClick={() => onChange(option.key)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function SpriteProfile({
+  tone,
+  title,
+  role,
+  sprite,
+}: {
+  tone: 'warm' | 'cool'
+  title: string
+  role: string
+  sprite: ReactNode
+}) {
+  return (
+    <div className={`sprite-profile ${tone}`}>
+      <div className="sprite-avatar">{sprite}</div>
+      <div className="sprite-copy">
+        <strong>{title}</strong>
+        <p>{role}</p>
+      </div>
     </div>
   )
+}
+
+function StatusPill({ children }: { children: ReactNode }) {
+  return <span className="status-pill">{children}</span>
 }
 
 function FeatureItem({
@@ -892,23 +926,25 @@ function FeatureItem({
 function PlaySprite({
   size = 'medium',
 }: {
-  size?: 'tiny' | 'small' | 'medium' | 'large' | 'hero'
+  size?: 'small' | 'medium' | 'large' | 'hero'
 }) {
-  return (
-    <img className={`sprite-svg sprite-raster play-sprite ${size}`} src={PLAY_SPRITE_SRC} alt="Play Sprite" />
-  )
+  return <img className={`sprite-raster ${size}`} src={PLAY_SPRITE_SRC} alt="Play Sprite" />
 }
 
 function ReflectSprite({
   size = 'medium',
 }: {
-  size?: 'tiny' | 'small' | 'medium' | 'large' | 'hero'
+  size?: 'small' | 'medium' | 'large' | 'hero'
 }) {
-  return (
-    <img
-      className={`sprite-svg sprite-raster reflect-sprite ${size}`}
-      src={REFLECT_SPRITE_SRC}
-      alt="Reflect Sprite"
-    />
-  )
+  return <img className={`sprite-raster ${size}`} src={REFLECT_SPRITE_SRC} alt="Reflect Sprite" />
+}
+
+function formatRecordTime(value: string, locale: Locale): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+
+  return new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+  }).format(date)
 }
