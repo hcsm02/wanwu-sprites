@@ -432,10 +432,11 @@ button:disabled {
 }
 
 .app-grid.single-column {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .flow-panel {
+  min-width: 0;
   padding: 18px;
 }
 
@@ -853,7 +854,8 @@ button:disabled {
   color: #3f59cb;
 }
 
-textarea {
+textarea,
+#memory-title {
   width: 100%;
   min-height: 104px;
   resize: vertical;
@@ -866,7 +868,8 @@ textarea {
   outline: none;
 }
 
-textarea:focus {
+textarea:focus,
+#memory-title:focus {
   border-color: rgba(99, 126, 235, 0.34);
   box-shadow: 0 0 0 4px rgba(108, 141, 255, 0.1);
 }
@@ -1058,6 +1061,8 @@ textarea:focus {
 
 .memory-item-head {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
@@ -1218,5 +1223,53 @@ textarea:focus {
 
   .value-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+#memory-title {
+  min-height: 48px;
+  font: inherit;
+}
+
+.instructions-card {
+  container-type: inline-size;
+}
+
+.instructions-layout {
+  display: grid;
+  gap: 20px;
+}
+
+.instructions-steps,
+.activity-example {
+  min-width: 0;
+}
+
+.instructions-steps h4 {
+  margin: 0 0 14px;
+}
+
+.activity-example {
+  padding: 16px;
+  border-radius: 16px;
+  background: #f1f5ff;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+
+.activity-example h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.activity-example p {
+  margin: 0;
+  line-height: 1.7;
+}
+
+@container (min-width: 560px) {
+  .instructions-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
   }
 }

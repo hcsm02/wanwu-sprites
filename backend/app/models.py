@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import ForeignKey, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -21,3 +21,10 @@ class ActivityRecord(Base):
     one_line_note: Mapped[str] = mapped_column(Text, default="")
     ai_memory: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class RecordSubmission(Base):
+    __tablename__ = "record_submissions"
+
+    request_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    record_id: Mapped[int] = mapped_column(ForeignKey("activity_records.id"), nullable=False)

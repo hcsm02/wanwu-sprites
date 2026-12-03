@@ -12,10 +12,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   })
 
   if (!response.ok) {
-    const message = await response.text()
-    throw new Error(message || `Request failed: ${response.status}`)
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.detail || `Request failed: ${response.status}`)
   }
 
+  if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
@@ -35,4 +36,34 @@ export function createRecord(payload: CreateRecordRequest): Promise<ActivityReco
 
 export function listRecords(): Promise<ActivityRecord[]> {
   return request<ActivityRecord[]>('/api/records')
+}
+
+export function helpWriteNote(payload: {
+  activity_title: string
+  record_prompt: string
+  one_line_note: string
+}): Promise<{ one_line_note: string }> {
+  return request('/api/notes/help-write', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateMemory(recordId: number, aiMemory: string): Promise<ActivityRecord> {
+  return request('/api/records/' + recordId + '/memory', {
+    method: 'PATCH',
+    body: JSON.stringify({ ai_memory: aiMemory }),
+  })
+}
+
+export function createManualMemory(payload: {
+  request_id: string
+  title: string
+  memory: string
+}): Promise<ActivityRecord> {
+  return request('/api/records/manual', { method: 'POST', body: JSON.stringify(payload) })
+}
+
+export function deleteMemory(recordId: number): Promise<void> {
+  return request('/api/records/' + recordId, { method: 'DELETE' })
 }

@@ -3,10 +3,13 @@ export type ActivityContext = {
   location: string
   materials: string
   child_state: string
+  seen_keys?: string[]
   child_age?: number | null
 }
 
 export type ActivityCard = {
+  example?: string
+  key?: string
   title: string
   tags: string[]
   intro: string
@@ -17,6 +20,7 @@ export type ActivityCard = {
 }
 
 export type CreateRecordRequest = {
+  request_id?: string
   activity: ActivityCard
   mood: string
   one_line_note: string

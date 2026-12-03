@@ -10,10 +10,10 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 
-import { createRecord, listRecords, recommendActivity } from './api'
+import { createRecord, listRecords, recommendActivity, helpWriteNote, updateMemory, createManualMemory, deleteMemory } from './api'
 import type { ActivityCard, ActivityContext, ActivityRecord } from './types'
 
 type Locale = 'zh' | 'en'
@@ -124,7 +124,7 @@ const localeCopy = {
     flowTip: '中间是当前操作区，按顺序点下去就能完成一轮。',
     contextTitle: '现在的状态',
     drawCard: '抽一张活动卡',
-    drawHelp: '根据时长、地点和孩子状态来挑。',
+    drawHelp: '根据材料、地点和状态来挑，时间可灵活调整。',
     activityTitle: '玩精灵挑好了',
     stepTitle: '三步以内，立刻开始',
     questionTitle: '一起想一想',
@@ -137,7 +137,7 @@ const localeCopy = {
     reflectTip: '一句话就够，忆精灵会帮你整理成更完整的回忆。',
     howDidItFeel: '这次感觉怎么样？',
     oneLineNote: '一句话记录',
-    helpWrite: '帮我起个头',
+    helpWrite: 'AI 帮写',
     save: '保存记忆',
     saved: '已保存',
     aiMemoryPreview: 'AI 记忆预览',
@@ -219,6 +219,14 @@ const stageKeys: Array<Exclude<Stage, 'memory'>> = ['home', 'activity', 'doing',
 
 export default function App() {
   const locale: Locale = 'zh'
+  const [seenKeys, setSeenKeys] = useState<string[]>([])
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const saving = useRef(false)
+  const drawing = useRef(false)
+  const helping = useRef(false)
+  const draftVersion = useRef(0)
+  const [helpingNote, setHelpingNote] = useState(false)
+  const [noteFeedback, setNoteFeedback] = useState('')
   const [stage, setStage] = useState<Stage>('home')
   const [openPanel, setOpenPanel] = useState<'about' | 'memories' | null>(null)
   const [openUserMenu, setOpenUserMenu] = useState(false)
@@ -236,7 +244,7 @@ export default function App() {
   const activeActivity = activity ?? sampleActivities[locale]
   const activeStage: Exclude<Stage, 'memory'> = stage === 'memory' ? 'reflect' : stage
   const activeStageIndex = stageKeys.indexOf(activeStage) + 1
-  const memoryPreview = lastRecord?.ai_memory || copy.fallbackMemory(activeActivity.title, note || activeActivity.record_prompt)
+  const memoryPreview = lastRecord?.ai_memory || (note.trim() ? copy.fallbackMemory(activeActivity.title, note.trim()) : "保存后会根据活动和所选心情留下记录，也可以补充一句话。")
 
   useEffect(() => {
     void refreshRecords()
@@ -286,48 +294,117 @@ export default function App() {
     }
   }
 
-  async function drawCard(nextContext = context) {
+  async function drawCard(nextContext = context, seen = seenKeys) {
+    if (drawing.current || saving.current || helping.current) return
+    drawing.current = true
     setLoading(true)
     setError('')
     try {
-      const result = await recommendActivity(buildApiContext(nextContext, locale))
+      const result = await recommendActivity({ ...buildApiContext(nextContext, locale), seen_keys: seen })
+      draftVersion.current += 1
+      setNoteFeedback("")
       setActivity(result)
+      setSeenKeys([...seen, result.key!])
+      setNote("")
+      setMood("happy")
+      setLastRecord(null)
+      setRequestId(crypto.randomUUID())
       setStage('activity')
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.drawError)
     } finally {
+      drawing.current = false
       setLoading(false)
     }
   }
 
   function updateContext<K extends keyof UiContext>(key: K, value: UiContext[K]) {
+    draftVersion.current += 1
+    setNoteFeedback("")
+    setSeenKeys([])
+    setError("")
+    setActivity(null)
+    setLastRecord(null)
+    setNote("")
     setContext((current) => ({ ...current, [key]: value }))
   }
 
   async function saveReflection() {
-    if (!activity) return
+    if (!activity || saving.current || helping.current || lastRecord) return
+    saving.current = true
     setLoading(true)
     setError('')
     try {
       const record = await createRecord({
         activity,
+        request_id: requestId,
         mood: moodLabels[locale][mood],
-        one_line_note: note || activity.record_prompt,
+        one_line_note: note.trim(),
       })
       setLastRecord(record)
+      setNoteFeedback('')
       setStage('memory')
-      setNote('')
       await refreshRecords()
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.saveError)
     } finally {
+      saving.current = false
       setLoading(false)
     }
   }
 
-  function fillPrompt() {
-    setStage('reflect')
-    setNote(activeActivity.record_prompt)
+  async function removeMemory(recordId: number) {
+    await deleteMemory(recordId)
+    setRecords((current) => current.filter((record) => record.id !== recordId))
+    if (lastRecord?.id === recordId) {
+      setLastRecord(null)
+      setActivity(null)
+      setNote('')
+      setNoteFeedback('')
+      setStage('home')
+    }
+  }
+
+  async function addMemory(payload: { request_id: string; title: string; memory: string }) {
+    const record = await createManualMemory(payload)
+    setRecords((current) => [record, ...current.filter((item) => item.id !== record.id)])
+  }
+
+  async function saveMemoryEdit(recordId: number, text: string) {
+    const record = await updateMemory(recordId, text)
+    setRecords((current) => current.map((item) => item.id === record.id ? record : item))
+    setLastRecord((current) => current?.id === record.id ? record : current)
+  }
+
+  async function fillPrompt() {
+    if (!activity || helping.current || saving.current || lastRecord) return
+    if (!note.trim()) {
+      setNoteFeedback('先写几个字，再让 AI 帮你补成一句话。')
+      document.getElementById('note')?.focus()
+      return
+    }
+    const version = draftVersion.current
+    helping.current = true
+    setHelpingNote(true)
+    setNoteFeedback('')
+    try {
+      const result = await helpWriteNote({
+        activity_title: activity.title,
+        record_prompt: activity.record_prompt,
+        one_line_note: note.trim(),
+      })
+      if (draftVersion.current === version) {
+        setNote(result.one_line_note)
+        setNoteFeedback('已帮写，可以修改后再保存。')
+      }
+    } catch (error) {
+      if (draftVersion.current === version) {
+        setNoteFeedback(error instanceof Error ? error.message : '帮写失败，请稍后重试。')
+      }
+    } finally {
+      helping.current = false
+      setHelpingNote(false)
+    }
   }
 
   return (
@@ -375,7 +452,10 @@ export default function App() {
         </div>
       </section>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error && <div className="error-banner" role="alert">{error}
+        {error.includes('都看过了') && <button onClick={() => drawCard(context, [])}>重新看看</button>}
+        <button onClick={() => { setError(''); setStage('home') }}>调整条件</button>
+      </div>}
 
       <section className="app-grid single-column">
         <div className="flow-panel">
@@ -452,12 +532,27 @@ export default function App() {
                 mood={mood}
                 note={note}
                 memoryPreview={memoryPreview}
-                loading={loading}
-                saved={stage === 'memory'}
+                onSaveMemory={lastRecord ? (text) => saveMemoryEdit(lastRecord.id, text) : undefined}
+                loading={loading || helpingNote}
+                helpingNote={helpingNote}
+                noteFeedback={noteFeedback}
+                saved={lastRecord !== null}
                 onMoodChange={setMood}
-                onNoteChange={setNote}
+                onNoteChange={(value) => {
+                  draftVersion.current += 1
+                  setNote(value)
+                  setNoteFeedback('')
+                }}
                 onFillPrompt={fillPrompt}
-                onSave={saveReflection}
+                onSave={lastRecord ? () => {
+                  draftVersion.current += 1
+                  setNoteFeedback('')
+                  setActivity(null)
+                  setLastRecord(null)
+                  setNote('')
+                  setMood('happy')
+                  setStage('home')
+                } : saveReflection}
               />
             )}
           </div>
@@ -520,6 +615,7 @@ export default function App() {
                   <h3>{copy.recentMemories}</h3>
                 </div>
 
+                <ManualMemoryForm onSave={addMemory} />
                 {latestRecords.length === 0 ? (
                   <p className="empty-state">{copy.emptyMemories}</p>
                 ) : (
@@ -530,7 +626,8 @@ export default function App() {
                           <strong>{record.activity_title}</strong>
                           <span>{formatRecordTime(record.created_at, locale)}</span>
                         </div>
-                        <p>{record.ai_memory}</p>
+                        <MemoryEditor memory={record.ai_memory} onSave={(text) => saveMemoryEdit(record.id, text)} />
+                        <DeleteMemoryButton onDelete={() => removeMemory(record.id)} />
                       </article>
                     ))}
                   </div>
@@ -573,7 +670,7 @@ function HomeStage({
       <div className="filter-stack">
         <FilterGroup
           icon={<Clock3 size={15} />}
-          label={locale === 'zh' ? '时长' : 'Time'}
+          label={locale === 'zh' ? '大约时长' : 'Approximate time'}
           value={context.duration}
           options={durationKeys.map((key) => ({ key, label: durationLabels[locale][key] }))}
           onChange={(value) => onContextChange('duration', value)}
@@ -648,20 +745,7 @@ function ActivityStage({
         </div>
       </section>
 
-      <section className="content-card">
-        <div className="section-headline">
-          <span className="stage-kicker">{copy.stepTitle}</span>
-        </div>
-
-        <div className="step-list">
-          {activity.steps.slice(0, 3).map((step, index) => (
-            <div className="step-item" key={step}>
-              <span>{index + 1}</span>
-              <p>{step}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ActivityInstructions activity={activity} title={copy.stepTitle} />
 
       <section className="content-card soft-card">
         <div className="question-row">
@@ -683,6 +767,32 @@ function ActivityStage({
         </button>
       </div>
     </div>
+  )
+}
+
+function ActivityInstructions({ activity, title }: { activity: ActivityCard; title: string }) {
+  return (
+    <section className="content-card instructions-card">
+      <div className="instructions-layout">
+        <div className="instructions-steps">
+          <h4 className="stage-kicker">{title}</h4>
+          <div className="step-list">
+            {activity.steps.slice(0, 3).map((step, index) => (
+              <div className="step-item" key={step}>
+                <span>{index + 1}</span>
+                <p>{step}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        {activity.example && (
+          <aside className="activity-example" aria-label="玩法举例">
+            <h4>比如这样玩</h4>
+            <p>{activity.example}</p>
+          </aside>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -709,16 +819,7 @@ function DoingStage({
         </div>
       </div>
 
-      <section className="content-card">
-        <div className="step-list">
-          {activity.steps.slice(0, 3).map((step, index) => (
-            <div className="step-item" key={step}>
-              <span>{index + 1}</span>
-              <p>{step}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ActivityInstructions activity={activity} title={copy.stepTitle} />
 
       <button className="primary-button" onClick={onDone}>
         <Check size={18} />
@@ -735,12 +836,15 @@ function ReflectStage({
   mood,
   note,
   memoryPreview,
+  onSaveMemory,
   loading,
   saved,
   onMoodChange,
   onNoteChange,
   onFillPrompt,
   onSave,
+  helpingNote,
+  noteFeedback,
 }: {
   locale: Locale
   copy: (typeof localeCopy)[Locale]
@@ -748,10 +852,13 @@ function ReflectStage({
   mood: MoodKey
   note: string
   memoryPreview: string
+  onSaveMemory?: (text: string) => Promise<void>
   loading: boolean
   saved: boolean
   onMoodChange: (mood: MoodKey) => void
   onNoteChange: (note: string) => void
+  helpingNote: boolean
+  noteFeedback: string
   onFillPrompt: () => void
   onSave: () => void
 }) {
@@ -780,6 +887,7 @@ function ReflectStage({
             <button
               key={option}
               className={`mood-pill ${option === mood ? 'active' : ''}`}
+              disabled={saved}
               onClick={() => onMoodChange(option)}
             >
               {moodLabels[locale][option]}
@@ -793,6 +901,7 @@ function ReflectStage({
         <textarea
           id="note"
           value={note}
+          disabled={saved}
           maxLength={80}
           placeholder={activity.record_prompt}
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onNoteChange(event.target.value)}
@@ -806,20 +915,182 @@ function ReflectStage({
       <section className="content-card preview-card">
         <div className="preview-head">
           <Sparkles size={14} />
-          <span>{copy.aiMemoryPreview}</span>
+          <span>{saved ? '已保存的记忆' : '记录预览'}</span>
         </div>
-        <p>{memoryPreview}</p>
+        {onSaveMemory
+          ? <MemoryEditor memory={memoryPreview} onSave={onSaveMemory} />
+          : <p>{memoryPreview}</p>}
       </section>
 
+      {noteFeedback && <p role="status">{noteFeedback}</p>}
       <div className="button-row">
-        <button className="secondary-button cool" onClick={onFillPrompt}>
-          {copy.helpWrite}
+        <button className="secondary-button cool" onClick={onFillPrompt} disabled={saved || loading}>
+          {helpingNote ? '正在帮写…' : copy.helpWrite}
         </button>
         <button className="primary-button cool" onClick={onSave} disabled={loading}>
           {loading ? <Loader2 className="spin" size={16} /> : <Heart size={16} />}
-          {saved ? copy.saved : copy.save}
+          {saved ? '再玩一次' : copy.save}
         </button>
       </div>
+    </div>
+  )
+}
+
+function ManualMemoryForm({ onSave }: {
+  onSave: (payload: { request_id: string; title: string; memory: string }) => Promise<void>
+}) {
+  const [open, setOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  const [memory, setMemory] = useState('')
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const submitting = useRef(false)
+
+  async function save() {
+    if (submitting.current || !title.trim() || !memory.trim()) return
+    submitting.current = true
+    setBusy(true)
+    setFeedback('')
+    try {
+      await onSave({ request_id: requestId, title: title.trim(), memory: memory.trim() })
+      setOpen(false)
+      setTitle('')
+      setMemory('')
+      setRequestId(crypto.randomUUID())
+      setFeedback('回忆已添加。')
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : '保存失败，请重试。')
+    } finally {
+      submitting.current = false
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="content-card">
+      {open ? (
+        <>
+          <label className="form-label" htmlFor="memory-title">标题</label>
+          <input id="memory-title" value={title} maxLength={120} disabled={busy}
+            onChange={(event) => setTitle(event.target.value)} />
+          <label className="form-label" htmlFor="manual-memory">回忆内容</label>
+          <textarea id="manual-memory" value={memory} rows={4} maxLength={1000} disabled={busy}
+            onChange={(event) => setMemory(event.target.value)} />
+          <p>时间将记录为保存时刻。</p>
+          <div className="button-row">
+            <button className="primary-button cool" disabled={busy || !title.trim() || !memory.trim()} onClick={save}>
+              {busy ? '正在保存…' : '添加回忆'}
+            </button>
+            <button className="secondary-button" disabled={busy} onClick={() => { setOpen(false); setFeedback('') }}>取消</button>
+          </div>
+        </>
+      ) : (
+        <button className="secondary-button cool" onClick={() => { setOpen(true); setFeedback('') }}>新增回忆</button>
+      )}
+      {feedback && <p role="status">{feedback}</p>}
+    </div>
+  )
+}
+
+function DeleteMemoryButton({ onDelete }: { onDelete: () => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const deleting = useRef(false)
+
+  async function remove() {
+    if (deleting.current) return
+    deleting.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await onDelete()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : '删除失败，请重试。')
+    } finally {
+      deleting.current = false
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      {confirming ? (
+        <>
+          <p>确定删除这条回忆？删除后无法恢复。</p>
+          <div className="button-row">
+            <button className="secondary-button" disabled={busy} onClick={remove}>{busy ? '正在删除…' : '确认删除'}</button>
+            <button className="secondary-button" disabled={busy} onClick={() => { setConfirming(false); setError('') }}>取消</button>
+          </div>
+        </>
+      ) : <button className="secondary-button" onClick={() => setConfirming(true)}>删除</button>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  )
+}
+
+function MemoryEditor({ memory, onSave }: {
+  memory: string
+  onSave: (text: string) => Promise<void>
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(memory)
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const savingRef = useRef(false)
+
+  async function save() {
+    if (!draft.trim() || savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    setFeedback('')
+    try {
+      await onSave(draft.trim())
+      setEditing(false)
+      setFeedback('修改已保存。')
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : '保存失败，请重试。')
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div>
+      {editing ? (
+        <>
+          <textarea
+            aria-label="编辑记忆"
+            value={draft}
+            maxLength={1000}
+            rows={4}
+            disabled={saving}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <p>修改后点击保存修改。</p>
+          <div className="button-row">
+            <button className="primary-button cool" onClick={save} disabled={saving || !draft.trim()}>
+              {saving ? '正在保存…' : '保存修改'}
+            </button>
+            <button className="secondary-button" disabled={saving} onClick={() => {
+              setEditing(false)
+              setFeedback('')
+            }}>取消</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>{memory}</p>
+          <button className="secondary-button cool" onClick={() => {
+            setDraft(memory)
+            setFeedback('')
+            setEditing(true)
+          }}>编辑记忆</button>
+        </>
+      )}
+      {feedback && <p role="status">{feedback}</p>}
     </div>
   )
 }
@@ -944,7 +1215,11 @@ function formatRecordTime(value: string, locale: Locale): string {
   if (Number.isNaN(date.getTime())) return ''
 
   return new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
-    month: 'short',
-    day: 'numeric',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
   }).format(date)
 }
