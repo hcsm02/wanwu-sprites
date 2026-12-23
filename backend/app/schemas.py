@@ -76,3 +76,31 @@ class CreateManualMemoryRequest(BaseModel):
     request_id: str = Field(min_length=1, max_length=80)
     title: str = Field(min_length=1, max_length=120)
     memory: str = Field(min_length=1, max_length=1000)
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=40)
+    phone_number: str = Field(min_length=6, max_length=20)
+    password: str = Field(min_length=6, max_length=120)
+    nickname: Optional[str] = Field(default=None, max_length=80)
+
+
+class LoginRequest(BaseModel):
+    phone_number: str = Field(min_length=6, max_length=20)
+    password: str = Field(min_length=6, max_length=120)
+
+
+class UserOut(BaseModel):
+    id: int
+    nickname: str
+    username: Optional[str] = None
+    phone_number: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserOut

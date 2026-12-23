@@ -28,3 +28,6 @@ backend/*.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+data/**/*.db*
+data/**/*.sqlite*

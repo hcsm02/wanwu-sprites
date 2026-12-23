@@ -2,10 +2,12 @@ import type { ActivityCard, ActivityContext, ActivityRecord, CreateRecordRequest
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+export async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const token = sessionStorage.token
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
       ...(options?.headers || {}),
     },
     ...options,
@@ -13,15 +15,19 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.detail || `Request failed: ${response.status}`)
+    if (response.status === 401 && token && token === sessionStorage.token) {
+      sessionStorage.removeItem('token')
+      window.dispatchEvent(new Event('session-expired'))
+    }
+    throw new Error(typeof body?.detail === 'string' ? body.detail : '请求失败，请检查填写内容后重试')
   }
 
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
-export function recommendActivity(context: ActivityContext): Promise<ActivityCard> {
-  return request<ActivityCard>('/api/activity/recommend', {
+export function recommendActivity(context: ActivityContext, creative = false): Promise<ActivityCard> {
+  return request<ActivityCard>(creative ? '/api/activity/creative' : '/api/activity/recommend', {
     method: 'POST',
     body: JSON.stringify(context),
   })

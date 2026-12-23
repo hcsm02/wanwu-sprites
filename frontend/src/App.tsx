@@ -10,7 +10,7 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 
 import { createRecord, listRecords, recommendActivity, helpWriteNote, updateMemory, createManualMemory, deleteMemory } from './api'
@@ -96,7 +96,7 @@ const sampleActivities: Record<Locale, ActivityCard> = {
 
 const PLAY_SPRITE_SRC = '/sprites/play-sprite.png'
 const REFLECT_SPRITE_SRC = '/sprites/reflect-sprite.png'
-const DISPLAY_NAME = 'hcsm0'
+import { AccountGate } from './AccountGate'
 
 const localeCopy = {
   zh: {
@@ -114,7 +114,7 @@ const localeCopy = {
     reflectSprite: '忆精灵',
     reflectSpriteRole: '负责把当下记下来',
     mission: '两个精灵，一套轻巧流程：抽卡、开玩、完成、记录。',
-    recentMemories: '最近的回忆',
+    recentMemories: '我的回忆',
     emptyMemories: '完成一次活动后，你们的亲子小记忆会出现在这里。',
     homeTab: '抽卡',
     activityTab: '活动',
@@ -141,7 +141,7 @@ const localeCopy = {
     save: '保存记忆',
     saved: '已保存',
     aiMemoryPreview: 'AI 记忆预览',
-    saveHint: '保存后会出现在右侧最近回忆里。',
+    saveHint: '保存后可在“我的回忆”中查看。',
     saveSuccess: '已经保存，这次的小瞬间留住了。',
     tinyActivities: '轻量活动',
     tinyActivitiesText: '不需要准备太多，也能马上开始。',
@@ -218,6 +218,10 @@ const localeCopy = {
 const stageKeys: Array<Exclude<Stage, 'memory'>> = ['home', 'activity', 'doing', 'reflect']
 
 export default function App() {
+  return <AccountGate>{(name, logout) => <Workspace name={name} logout={logout} />}</AccountGate>
+}
+
+function Workspace({ name, logout }: { name: string; logout: () => void }) {
   const locale: Locale = 'zh'
   const [seenKeys, setSeenKeys] = useState<string[]>([])
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
@@ -240,7 +244,7 @@ export default function App() {
   const [error, setError] = useState('')
 
   const copy = localeCopy[locale]
-  const latestRecords = useMemo(() => records.slice(0, 4), [records])
+
   const activeActivity = activity ?? sampleActivities[locale]
   const activeStage: Exclude<Stage, 'memory'> = stage === 'memory' ? 'reflect' : stage
   const activeStageIndex = stageKeys.indexOf(activeStage) + 1
@@ -280,7 +284,7 @@ export default function App() {
       const result = await listRecords()
       setRecords(result)
     } catch {
-      // Ignore history fetch failures in the UI demo.
+      setError('回忆加载失败，请刷新重试。')
     }
   }
 
@@ -294,13 +298,13 @@ export default function App() {
     }
   }
 
-  async function drawCard(nextContext = context, seen = seenKeys) {
+  async function drawCard(nextContext = context, seen = seenKeys, creative = false) {
     if (drawing.current || saving.current || helping.current) return
     drawing.current = true
     setLoading(true)
     setError('')
     try {
-      const result = await recommendActivity({ ...buildApiContext(nextContext, locale), seen_keys: seen })
+      const result = await recommendActivity({ ...buildApiContext(nextContext, locale), seen_keys: seen }, creative)
       draftVersion.current += 1
       setNoteFeedback("")
       setActivity(result)
@@ -319,6 +323,7 @@ export default function App() {
   }
 
   function updateContext<K extends keyof UiContext>(key: K, value: UiContext[K]) {
+    if (drawing.current || saving.current) return
     draftVersion.current += 1
     setNoteFeedback("")
     setSeenKeys([])
@@ -424,16 +429,13 @@ export default function App() {
 
           <div className="user-menu-wrap" onClick={(event) => event.stopPropagation()}>
             <button className="user-menu-trigger" onClick={() => setOpenUserMenu((current) => !current)}>
-              <span className="user-avatar">{DISPLAY_NAME.slice(0, 1).toUpperCase()}</span>
-              <span className="user-name">{DISPLAY_NAME}</span>
+              <span className="user-avatar">{name.slice(0, 1).toUpperCase()}</span>
+              <span className="user-name">{name}</span>
             </button>
 
             {openUserMenu && (
               <div className="user-menu-dropdown">
-                <button className="user-menu-item" onClick={() => setOpenUserMenu(false)}>
-                  设置
-                </button>
-                <button className="user-menu-item danger" onClick={() => setOpenUserMenu(false)}>
+                <button className="user-menu-item danger" onClick={logout}>
                   退出登录
                 </button>
               </div>
@@ -505,6 +507,7 @@ export default function App() {
                 context={context}
                 loading={loading}
                 onDraw={() => drawCard()}
+                onCreative={() => drawCard(context, seenKeys, true)}
                 onContextChange={updateContext}
               />
             )}
@@ -616,16 +619,21 @@ export default function App() {
                 </div>
 
                 <ManualMemoryForm onSave={addMemory} />
-                {latestRecords.length === 0 ? (
+                {records.length === 0 ? (
                   <p className="empty-state">{copy.emptyMemories}</p>
                 ) : (
                   <div className="memory-list">
-                    {latestRecords.map((record) => (
+                    {records.map((record) => (
                       <article key={record.id} className="memory-item">
                         <div className="memory-item-head">
                           <strong>{record.activity_title}</strong>
                           <span>{formatRecordTime(record.created_at, locale)}</span>
                         </div>
+                        {record.activity_steps.length > 0 && <details>
+                          <summary>查看活动与原话</summary>
+                          <ol>{record.activity_steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
+                          <p>{record.mood} · {record.one_line_note || '未写笔记'}</p>
+                        </details>}
                         <MemoryEditor memory={record.ai_memory} onSave={(text) => saveMemoryEdit(record.id, text)} />
                         <DeleteMemoryButton onDelete={() => removeMemory(record.id)} />
                       </article>
@@ -647,6 +655,7 @@ function HomeStage({
   context,
   loading,
   onDraw,
+  onCreative,
   onContextChange,
 }: {
   locale: Locale
@@ -654,6 +663,7 @@ function HomeStage({
   context: UiContext
   loading: boolean
   onDraw: () => void
+  onCreative: () => void
   onContextChange: <K extends keyof UiContext>(key: K, value: UiContext[K]) => void
 }) {
   return (
@@ -701,6 +711,9 @@ function HomeStage({
       <button className="primary-button" onClick={onDraw} disabled={loading}>
         {loading ? <Loader2 className="spin" size={18} /> : <Wand2 size={18} />}
         {copy.drawCard}
+      </button>
+      <button className="secondary-button" onClick={onCreative} disabled={loading}>
+        <Sparkles size={16} /> 试试 AI 新玩法
       </button>
     </div>
   )

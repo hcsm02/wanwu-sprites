@@ -1273,3 +1273,22 @@ textarea:focus,
     align-items: start;
   }
 }
+
+.account-form {
+  max-width: 420px;
+  margin: 5vh auto;
+  padding: 28px;
+  display: grid;
+  gap: 16px;
+}
+.account-form :is(h1, p, img) { margin: auto; text-align: center; }
+.account-form input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 13px;
+  font: inherit;
+  border: 1px solid #bbc9df;
+  border-radius: 12px;
+}
+.account-form [role=alert] { color: #a23427; }
