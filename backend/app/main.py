@@ -5,7 +5,7 @@ import os
 from typing import Annotated
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, delete
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from .ai_service import creative_activity, create_memory, recommend_activity, he
 from .record_output import to_record_out
 from .database import initialize_database, get_db
 from .accounts import CurrentUser, router
+from .guest import draw_slot, guest_quota
 from .models import ActivityRecord, RecordSubmission, UserSubmission
 from .schemas import ActivityCard, ActivityContext, ActivityRecordOut, CreateRecordRequest, HelpWriteRequest, HelpWriteResponse, UpdateMemoryRequest, CreateManualMemoryRequest
 
@@ -45,18 +46,28 @@ def health(db: DbSession) -> dict[str, str]:
     return {"status": "ok", "database": "ok"}
 
 
+@app.get("/api/activity/quota")
+def quota(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return guest_quota(request)
+
+
 @app.post("/api/activity/recommend", response_model=ActivityCard)
-def recommend(context: ActivityContext) -> ActivityCard:
+def recommend(context: ActivityContext, request: Request, db: DbSession) -> ActivityCard:
     try:
-        return recommend_activity(context)
+        with draw_slot(request, db):
+            return recommend_activity(context)
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 @app.post("/api/activity/creative")
-def creative(context: ActivityContext, user: CurrentUser) -> ActivityCard:
+def creative(context: ActivityContext, request: Request, db: DbSession) -> ActivityCard:
     try:
-        return creative_activity(context)
+        with draw_slot(request, db):
+            return creative_activity(context)
+    except HTTPException:
+        raise
     except HelpWriteUnavailable as error:
         raise HTTPException(503, str(error)) from error
     except Exception as error:

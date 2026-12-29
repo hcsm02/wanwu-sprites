@@ -15,7 +15,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 
-import { createRecord, listRecords, recommendActivity, helpWriteNote, updateMemory, createManualMemory, deleteMemory } from './api'
+import { request, createRecord, listRecords, recommendActivity, helpWriteNote, updateMemory, createManualMemory, deleteMemory } from './api'
 import type { ActivityCard, ActivityContext, ActivityRecord } from './types'
 
 type Locale = 'zh' | 'en'
@@ -215,7 +215,7 @@ const localeCopy = {
     fallbackMemory: (title: string, prompt: string) => `You and your child just finished "${title}". ${prompt}`,
     spriteMission: 'Wanwu Sprites',
   },
-} as const
+}
 
 const stageKeys: Array<Exclude<Stage, 'memory'>> = ['home', 'activity', 'doing', 'reflect']
 
@@ -223,8 +223,20 @@ export default function App() {
   return <LanguageProvider><AccountGate>{(name, logout) => <Workspace name={name} logout={logout} />}</AccountGate></LanguageProvider>
 }
 
-function Workspace({ name, logout }: { name: string; logout: () => void }) {
+function Workspace({ name, logout }: { name: string | null; logout: () => void }) {
   const { locale, t } = useLanguage()
+  const guest = name === null
+  const [quota, setQuota] = useState<{ daily: number; monthly: number } | null>(null)
+  const exhausted = quota?.monthly === 0 || quota?.daily === 0
+  const signIn = t('登录 / 注册', 'Sign in / Register')
+
+  async function refreshQuota() {
+    try {
+      setQuota(await request<{ daily: number; monthly: number }>('/api/activity/quota'))
+    } catch {
+      setQuota(null)
+    }
+  }
   const [seenKeys, setSeenKeys] = useState<string[]>([])
   const [requestId, setRequestId] = useState(() => requestIdForMemory())
   const saving = useRef(false)
@@ -245,7 +257,12 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const copy = localeCopy[locale]
+  const copy = guest ? {
+    ...localeCopy[locale],
+    reflectTab: t('完成', 'Finish'),
+    done: t('玩好啦', 'Done playing'),
+    flowTip: t('成功抽卡或换卡各计 1 次。游客活动不会保存。', 'Each successful draw or swap counts once. Guest play is unsaved.'),
+  } : localeCopy[locale]
 
   const activeActivity = activity ?? sampleActivities[locale]
   const activeStage: Exclude<Stage, 'memory'> = stage === 'memory' ? 'reflect' : stage
@@ -253,8 +270,20 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
   const memoryPreview = lastRecord?.ai_memory || (note.trim() ? copy.fallbackMemory(activeActivity.title, note.trim()) : t('保存后会根据活动和所选心情留下记录，也可以补充一句话。', 'Save with the activity and mood, or add a note.'))
 
   useEffect(() => {
-    void refreshRecords()
-  }, [])
+    if (!guest) {
+      void refreshRecords()
+      return
+    }
+    void refreshQuota()
+    window.addEventListener('focus', refreshQuota)
+    return () => window.removeEventListener('focus', refreshQuota)
+  }, [guest])
+
+  useEffect(() => {
+    if (!exhausted) return
+    const timer = window.setInterval(refreshQuota, 60000)
+    return () => window.clearInterval(timer)
+  }, [exhausted])
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 1040px)')
@@ -301,7 +330,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
   }
 
   async function drawCard(nextContext = context, seen = seenKeys, creative = false) {
-    if (drawing.current || saving.current || helping.current) return
+    if (exhausted || drawing.current || saving.current || helping.current) return
     drawing.current = true
     setLoading(true)
     setError('')
@@ -319,6 +348,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.drawError)
     } finally {
+      if (guest) void refreshQuota()
       drawing.current = false
       setLoading(false)
     }
@@ -431,6 +461,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
           </div>
 
           <LanguageSwitch />
+          {guest ? <button className="user-menu-trigger" onClick={logout}>{signIn}</button> :
           <div className="user-menu-wrap" onClick={(event) => event.stopPropagation()}>
             <button className="user-menu-trigger" onClick={() => setOpenUserMenu((current) => !current)}>
               <span className="user-avatar">{name.slice(0, 1).toUpperCase()}</span>
@@ -444,21 +475,28 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
                 </button>
               </div>
             )}
-          </div>
+          </div>}
         </div>
 
         <div className="topbar-subnav">
           <button className="about-trigger" onClick={() => setOpenPanel('about')}>
             {t('先了解一下', 'About')}
           </button>
+          {guest ? <small role="status">{quota
+            ? t(`本网络游客剩余 · 今日 ${quota.daily} 次 · 本月 ${quota.monthly} 次`, `Guest draws left on this IP · ${quota.daily} today · ${quota.monthly} this month`)
+            : t('游客试玩 · 同一网络共享额度', 'Guest · Shared IP quota')}</small> :
           <button className="memory-trigger" onClick={() => setOpenPanel('memories')}>
             <ReflectSprite size="small" />
             <span>{copy.recentMemories}</span>
-          </button>
+          </button>}
         </div>
       </section>
 
-      {error && <div className="error-banner" role="alert">{error}
+      {exhausted ? <div className="error-banner" role="status">
+        {quota?.monthly === 0 ? t('本月次数已用完，下月 1 日恢复。', 'Monthly limit reached. Resets next month.') :
+          t('今日次数已用完，北京时间明天零点恢复。', 'Daily limit reached. Resets at midnight Beijing time.')}
+        <button onClick={logout}>{signIn}</button>
+      </div> : error && <div className="error-banner" role="alert">{error}
         {error.includes('都看过了') && <button onClick={() => drawCard(context, [])}>{t('重新看看', 'Review cards')}</button>}
         <button onClick={() => { setError(''); setStage('home') }}>{t('调整条件', 'Change filters')}</button>
       </div>}
@@ -510,6 +548,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
                 copy={copy}
                 context={context}
                 loading={loading}
+                exhausted={exhausted}
                 onDraw={() => drawCard()}
                 onCreative={() => drawCard(context, seenKeys, true)}
                 onContextChange={updateContext}
@@ -521,6 +560,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
                 activity={activeActivity}
                 copy={copy}
                 loading={loading}
+                exhausted={exhausted}
                 ready={activity !== null}
                 onSwap={() => drawCard()}
                 onStart={() => setStage('doing')}
@@ -531,7 +571,15 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
               <DoingStage activity={activeActivity} copy={copy} onDone={() => setStage('reflect')} />
             )}
 
-            {activeStage === 'reflect' && (
+            {activeStage === 'reflect' && guest && (
+              <div className="stage-content">
+                <h2>{t('玩好啦！', 'All done!')}</h2>
+                <p>{t('本次试玩不会保存。登录后再玩，就能用 AI 帮写并保存回忆。', 'This round is unsaved. Sign in before your next round to draft and save memories.')}</p>
+                <button className="primary-button" onClick={logout}>{signIn}</button>
+                <button className="secondary-button" onClick={() => setStage('home')}>{t('回到首页', 'Back home')}</button>
+              </div>
+            )}
+            {activeStage === 'reflect' && !guest && (
               <ReflectStage
                 locale={locale}
                 copy={copy}
@@ -654,6 +702,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
 }
 
 function HomeStage({
+  exhausted,
   locale,
   copy,
   context,
@@ -667,6 +716,7 @@ function HomeStage({
   context: UiContext
   loading: boolean
   onDraw: () => void
+  exhausted: boolean
   onCreative: () => void
   onContextChange: <K extends keyof UiContext>(key: K, value: UiContext[K]) => void
 }) {
@@ -713,11 +763,11 @@ function HomeStage({
         />
       </div>
 
-      <button className="primary-button" onClick={onDraw} disabled={loading}>
+      <button className="primary-button" onClick={onDraw} disabled={loading || exhausted}>
         {loading ? <Loader2 className="spin" size={18} /> : <Wand2 size={18} />}
         {copy.drawCard}
       </button>
-      <button className="secondary-button" onClick={onCreative} disabled={loading}>
+      <button className="secondary-button" onClick={onCreative} disabled={loading || exhausted}>
         <Sparkles size={16} /> {t('试试 AI 新玩法', 'Try an AI activity')}
       </button>
     </div>
@@ -725,6 +775,7 @@ function HomeStage({
 }
 
 function ActivityStage({
+  exhausted,
   activity,
   copy,
   loading,
@@ -737,6 +788,7 @@ function ActivityStage({
   loading: boolean
   ready: boolean
   onSwap: () => void
+  exhausted: boolean
   onStart: () => void
 }) {
   return (
@@ -779,7 +831,7 @@ function ActivityStage({
         <button className="primary-button" onClick={onStart} disabled={!ready}>
           {copy.start}
         </button>
-        <button className="secondary-button" onClick={onSwap} disabled={loading}>
+        <button className="secondary-button" onClick={onSwap} disabled={loading || exhausted}>
           {loading ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />}
           {copy.swap}
         </button>

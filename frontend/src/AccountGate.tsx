@@ -5,8 +5,9 @@ import { request, clearSession, saveSession } from './api'
 
 type User = { nickname: string }
 
-export function AccountGate({ children }: { children: (name: string, logout: () => void) => ReactNode }) {
+export function AccountGate({ children }: { children: (name: string | null, logout: () => void) => ReactNode }) {
   const { t } = useLanguage()
+  const [guest, setGuest] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState(Boolean(sessionStorage.token))
@@ -63,6 +64,7 @@ export function AccountGate({ children }: { children: (name: string, logout: () 
   }
 
   if (user) return children(user.nickname, logout)
+  if (guest) return children(null, () => setGuest(false))
   return <main className="app-shell">
     <form className="content-card account-form" onSubmit={submit}>
       <LanguageSwitch />
@@ -79,6 +81,14 @@ export function AccountGate({ children }: { children: (name: string, logout: () 
       <button type="button" className="secondary-button" disabled={busy} onClick={() => { setRegister(!register); setError('') }}>
         {register ? t('已有账号，去登录', 'Already registered? Sign in') : t('第一次来？创建账号', 'New here? Create an account')}
       </button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => {
+        clearSession()
+        setError('')
+        setRegister(false)
+        setGuest(true)
+      }}>{t('游客试玩', 'Play as guest')}</button>
+      <small>{t('无需注册，精选和 AI 新玩法共用额度。同一公网 IP 每天 10 次、每月 100 次，按北京时间重置。登录后可帮写和保存回忆。',
+        'No signup needed. Curated and AI cards share 10 draws a day and 100 a month per public IP (Beijing time). Sign in to draft and save memories.')}</small>
     </form>
   </main>
 }

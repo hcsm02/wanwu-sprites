@@ -7,6 +7,48 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 
+def check_guest(api, member, card):
+    from datetime import datetime
+    from app.guest import BEIJING
+
+    draw, ai = "/api/activity/recommend", "/api/activity/creative"
+    def quota():
+        return api.get("/api/activity/quota").json()
+
+    assert api.post("/api/records", json={"activity": card}).status_code == 401
+    assert api.post("/api/notes/help-write", json=dict(
+        activity_title="test", record_prompt="test", one_line_note="test")).status_code == 401
+    assert api.post(draw, headers={"Authorization": "Bearer invalid"}, json={}).status_code == 401
+    assert api.post(ai, json={}).status_code == 503
+    with patch("app.main.creative_activity", side_effect=ValueError):
+        assert api.post(ai, json={}).status_code == 502
+    assert quota() == dict(daily=8, monthly=98)
+    with patch("app.main.creative_activity", return_value=card):
+        assert api.post(ai, json={}).is_success
+    for _ in range(6):
+        assert api.post(draw, json={}).is_success
+    with ThreadPoolExecutor(4) as pool:
+        statuses = list(pool.map(lambda _: api.post(draw, json={}).status_code, range(4)))
+    assert sorted(statuses) == [200, 429, 429, 429]
+    assert api.post(ai, json={}, headers={"X-Forwarded-For": "192.0.2.1"}).status_code == 429
+    assert api.post(draw, json={}, headers=member).is_success
+    assert quota() == dict(daily=0, monthly=90)
+    with patch("app.guest.network_key", return_value="another"):
+        assert quota() == dict(daily=10, monthly=100)
+
+    with patch("app.guest.now") as clock:
+        for day in range(2, 11):
+            clock.return_value = datetime(2035, 1, day, tzinfo=BEIJING)
+            for _ in range(10):
+                assert api.post(draw, json={}).is_success
+        clock.return_value = datetime(2035, 1, 11, tzinfo=BEIJING)
+        assert quota() == dict(daily=10, monthly=0)
+        assert api.post(draw, json={}).status_code == 429
+        clock.return_value = datetime(2035, 2, 1, tzinfo=BEIJING)
+        assert quota() == dict(daily=10, monthly=100)
+        assert api.post(draw, json={}).is_success
+
+
 def run(path):
     os.environ.update(DATABASE_URL="sqlite:///" + path.as_posix(), OPENAI_API_KEY="", OPENAI_MODEL="")
     old = sqlite3.connect(path)
@@ -51,8 +93,12 @@ def run(path):
     assert api.get(url, headers=a).json()[0]["ai_memory"] == "edited"
     assert api.delete(target, headers=a).status_code == 204
     assert api.get(url, headers=a).json() == []
-    card = api.post("/api/activity/recommend", json={}).json()
-    assert api.post("/api/activity/recommend", json={"seen_keys": [card["key"]]}).json()["key"] != card["key"]
+    from datetime import datetime
+    from app.guest import BEIJING
+    with patch("app.guest.now", return_value=datetime(2035, 1, 1, tzinfo=BEIJING)):
+        card = api.post("/api/activity/recommend", json={}).json()
+        assert api.post("/api/activity/recommend", json={"seen_keys": [card["key"]]}).json()["key"] != card["key"]
+        check_guest(api, a, card)
     note = api.post(url, headers=a, json={"activity": card, "request_id": "next"}).json()
     assert note["one_line_note"] == "" and note["ai_memory"]
     creative = "/api/activity/creative"
