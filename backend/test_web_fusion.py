@@ -14,6 +14,8 @@ def run(path):
         activity_tags TEXT, activity_steps TEXT, activity_question TEXT, record_prompt TEXT,
         mood TEXT, one_line_note TEXT, ai_memory TEXT, created_at DATETIME)""")
     old.execute("INSERT INTO activity_records(id,activity_title) VALUES(1,'legacy')")
+    old.execute("""INSERT INTO activity_records VALUES
+        (2,'legacy complete','[]','[]','?','?','happy','note','memory',CURRENT_TIMESTAMP)""")
     old.commit()
     old.close()
 
@@ -73,10 +75,41 @@ def run(path):
         assert api.post(creative, headers=a, json={}).status_code == 502
     assert api.post("/api/auth/logout", headers=a).is_success
     assert api.get(url, headers=a).status_code == 401
+    from app.maintenance import assign, report
+    from app.database import SessionLocal
+    from app.models import RecordSubmission
+    owner = api.get("/api/auth/me", headers=b).json()["id"]
+    with SessionLocal.begin() as db:
+        assert report(db)["unassigned"] == 2
+        db.add(RecordSubmission(request_id="legacy", record_id=2))
+        assert not assign(db, owner, [2])["applied"]
+        for user_id, batch in [(owner, [2, ids[3]]), (owner, [2, 2]), (-1, [2]), (owner, [2, 1])]:
+            try:
+                assign(db, user_id, batch, True)
+            except ValueError:
+                continue
+            raise AssertionError("invalid assignment")
+        assert report(db)["unassigned"] == 2
+    assert ai_service.check_ai() == "unconfigured"
+    with patch.object(ai_service, "_get_client", return_value=mock), patch.dict(
+        os.environ, OPENAI_API_KEY="test", OPENAI_MODEL="test"
+    ):
+        create.reset_mock(side_effect=True)
+        assert ai_service.check_ai() == "configured" and not create.called
+        assert ai_service.check_ai(True) == "reachable"
+        create.side_effect = ValueError()
+        assert ai_service.check_ai(True) == "unavailable"
     engine.dispose()
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT user_id FROM activity_records WHERE id=1").fetchone() == (None,)
     db.close()
+    with SessionLocal.begin() as db:
+        assign(db, owner, [2], True)
+    assert any(item["id"] == 2 for item in api.get(url, headers=b).json())
+    assert api.delete(url + "/2", headers=b).status_code == 204
+    with SessionLocal.begin() as db:
+        assert db.get(RecordSubmission, "legacy") is None
+    engine.dispose()
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import { LanguageProvider, LanguageSwitch, useLanguage } from './Language'
 import {
   Check,
   Clock3,
@@ -218,11 +219,11 @@ const localeCopy = {
 const stageKeys: Array<Exclude<Stage, 'memory'>> = ['home', 'activity', 'doing', 'reflect']
 
 export default function App() {
-  return <AccountGate>{(name, logout) => <Workspace name={name} logout={logout} />}</AccountGate>
+  return <LanguageProvider><AccountGate>{(name, logout) => <Workspace name={name} logout={logout} />}</AccountGate></LanguageProvider>
 }
 
 function Workspace({ name, logout }: { name: string; logout: () => void }) {
-  const locale: Locale = 'zh'
+  const { locale, t } = useLanguage()
   const [seenKeys, setSeenKeys] = useState<string[]>([])
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const saving = useRef(false)
@@ -248,7 +249,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
   const activeActivity = activity ?? sampleActivities[locale]
   const activeStage: Exclude<Stage, 'memory'> = stage === 'memory' ? 'reflect' : stage
   const activeStageIndex = stageKeys.indexOf(activeStage) + 1
-  const memoryPreview = lastRecord?.ai_memory || (note.trim() ? copy.fallbackMemory(activeActivity.title, note.trim()) : "保存后会根据活动和所选心情留下记录，也可以补充一句话。")
+  const memoryPreview = lastRecord?.ai_memory || (note.trim() ? copy.fallbackMemory(activeActivity.title, note.trim()) : t('保存后会根据活动和所选心情留下记录，也可以补充一句话。', 'Save with the activity and mood, or add a note.'))
 
   useEffect(() => {
     void refreshRecords()
@@ -284,16 +285,16 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
       const result = await listRecords()
       setRecords(result)
     } catch {
-      setError('回忆加载失败，请刷新重试。')
+      setError(t('回忆加载失败，请刷新重试。', 'Could not load memories. Refresh to retry.'))
     }
   }
 
-  function buildApiContext(currentContext: UiContext, currentLocale: Locale): ActivityContext {
+  function buildApiContext(currentContext: UiContext): ActivityContext {
     return {
-      duration: durationLabels[currentLocale][currentContext.duration],
-      location: locationLabels[currentLocale][currentContext.location],
-      materials: materialLabels[currentLocale][currentContext.materials],
-      child_state: childStateLabels[currentLocale][currentContext.childState],
+      duration: durationLabels['zh'][currentContext.duration],
+      location: locationLabels['zh'][currentContext.location],
+      materials: materialLabels['zh'][currentContext.materials],
+      child_state: childStateLabels['zh'][currentContext.childState],
       child_age: null,
     }
   }
@@ -304,7 +305,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
     setLoading(true)
     setError('')
     try {
-      const result = await recommendActivity({ ...buildApiContext(nextContext, locale), seen_keys: seen }, creative)
+      const result = await recommendActivity({ ...buildApiContext(nextContext), seen_keys: seen }, creative)
       draftVersion.current += 1
       setNoteFeedback("")
       setActivity(result)
@@ -384,7 +385,8 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
   async function fillPrompt() {
     if (!activity || helping.current || saving.current || lastRecord) return
     if (!note.trim()) {
-      setNoteFeedback('先写几个字，再让 AI 帮你补成一句话。')
+      setNoteFeedback(activity.record_prompt)
+      document.getElementById('note')?.focus()
       document.getElementById('note')?.focus()
       return
     }
@@ -400,11 +402,11 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
       })
       if (draftVersion.current === version) {
         setNote(result.one_line_note)
-        setNoteFeedback('已帮写，可以修改后再保存。')
+        setNoteFeedback(t('已帮写，可以修改后再保存。', 'Your draft is ready to edit.'))
       }
     } catch (error) {
       if (draftVersion.current === version) {
-        setNoteFeedback(error instanceof Error ? error.message : '帮写失败，请稍后重试。')
+        setNoteFeedback(error instanceof Error ? error.message : t('帮写失败，请稍后重试。', 'Could not draft a note. Try again.'))
       }
     } finally {
       helping.current = false
@@ -427,6 +429,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
             <p className="topbar-tagline">{copy.heroTitle}</p>
           </div>
 
+          <LanguageSwitch />
           <div className="user-menu-wrap" onClick={(event) => event.stopPropagation()}>
             <button className="user-menu-trigger" onClick={() => setOpenUserMenu((current) => !current)}>
               <span className="user-avatar">{name.slice(0, 1).toUpperCase()}</span>
@@ -436,7 +439,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
             {openUserMenu && (
               <div className="user-menu-dropdown">
                 <button className="user-menu-item danger" onClick={logout}>
-                  退出登录
+                  {t('退出登录', 'Sign out')}
                 </button>
               </div>
             )}
@@ -445,7 +448,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
 
         <div className="topbar-subnav">
           <button className="about-trigger" onClick={() => setOpenPanel('about')}>
-            先了解一下
+            {t('先了解一下', 'About')}
           </button>
           <button className="memory-trigger" onClick={() => setOpenPanel('memories')}>
             <ReflectSprite size="small" />
@@ -455,8 +458,8 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
       </section>
 
       {error && <div className="error-banner" role="alert">{error}
-        {error.includes('都看过了') && <button onClick={() => drawCard(context, [])}>重新看看</button>}
-        <button onClick={() => { setError(''); setStage('home') }}>调整条件</button>
+        {error.includes('都看过了') && <button onClick={() => drawCard(context, [])}>{t('重新看看', 'Review cards')}</button>}
+        <button onClick={() => { setError(''); setStage('home') }}>{t('调整条件', 'Change filters')}</button>
       </div>}
 
       <section className="app-grid single-column">
@@ -567,9 +570,9 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
           <div className="mobile-drawer" onClick={(event) => event.stopPropagation()}>
             <div className="drawer-handle" />
             <div className="drawer-head">
-              <strong>{openPanel === 'about' ? '关于 Wanwu Sprites' : copy.recentMemories}</strong>
+              <strong>{openPanel === 'about' ? t('关于 Wanwu Sprites', 'About Wanwu Sprites') : copy.recentMemories}</strong>
               <button className="drawer-close" onClick={() => setOpenPanel(null)}>
-                关闭
+                {t('关闭', 'Close')}
               </button>
             </div>
 
@@ -630,9 +633,9 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
                           <span>{formatRecordTime(record.created_at, locale)}</span>
                         </div>
                         {record.activity_steps.length > 0 && <details>
-                          <summary>查看活动与原话</summary>
+                          <summary>{t('查看活动与原话', 'Activity and original note')}</summary>
                           <ol>{record.activity_steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
-                          <p>{record.mood} · {record.one_line_note || '未写笔记'}</p>
+                          <p>{record.mood} · {record.one_line_note || t('未写笔记', 'No note')}</p>
                         </details>}
                         <MemoryEditor memory={record.ai_memory} onSave={(text) => saveMemoryEdit(record.id, text)} />
                         <DeleteMemoryButton onDelete={() => removeMemory(record.id)} />
@@ -666,6 +669,7 @@ function HomeStage({
   onCreative: () => void
   onContextChange: <K extends keyof UiContext>(key: K, value: UiContext[K]) => void
 }) {
+  const { t } = useLanguage()
   return (
     <div className="stage-content home-stage">
       <div className="stage-banner warm">
@@ -713,7 +717,7 @@ function HomeStage({
         {copy.drawCard}
       </button>
       <button className="secondary-button" onClick={onCreative} disabled={loading}>
-        <Sparkles size={16} /> 试试 AI 新玩法
+        <Sparkles size={16} /> {t('试试 AI 新玩法', 'Try an AI activity')}
       </button>
     </div>
   )
@@ -784,6 +788,7 @@ function ActivityStage({
 }
 
 function ActivityInstructions({ activity, title }: { activity: ActivityCard; title: string }) {
+  const { t } = useLanguage()
   return (
     <section className="content-card instructions-card">
       <div className="instructions-layout">
@@ -799,8 +804,8 @@ function ActivityInstructions({ activity, title }: { activity: ActivityCard; tit
           </div>
         </div>
         {activity.example && (
-          <aside className="activity-example" aria-label="玩法举例">
-            <h4>比如这样玩</h4>
+          <aside className="activity-example" aria-label={t('玩法举例', 'Example')}>
+            <h4>{t('比如这样玩', 'Try this')}</h4>
             <p>{activity.example}</p>
           </aside>
         )}
@@ -875,6 +880,7 @@ function ReflectStage({
   onFillPrompt: () => void
   onSave: () => void
 }) {
+  const { t } = useLanguage()
   return (
     <div className="stage-content">
       <div className="stage-banner cool compact">
@@ -928,7 +934,7 @@ function ReflectStage({
       <section className="content-card preview-card">
         <div className="preview-head">
           <Sparkles size={14} />
-          <span>{saved ? '已保存的记忆' : '记录预览'}</span>
+          <span>{saved ? t('已保存的记忆', 'Saved memory') : t('记录预览', 'Preview')}</span>
         </div>
         {onSaveMemory
           ? <MemoryEditor memory={memoryPreview} onSave={onSaveMemory} />
@@ -938,11 +944,11 @@ function ReflectStage({
       {noteFeedback && <p role="status">{noteFeedback}</p>}
       <div className="button-row">
         <button className="secondary-button cool" onClick={onFillPrompt} disabled={saved || loading}>
-          {helpingNote ? '正在帮写…' : copy.helpWrite}
+          {helpingNote ? t('正在帮写…', 'Writing…') : note.trim() ? t('AI 帮写', 'Polish with AI') : t('帮我起个头', 'Give me a prompt')}
         </button>
         <button className="primary-button cool" onClick={onSave} disabled={loading}>
           {loading ? <Loader2 className="spin" size={16} /> : <Heart size={16} />}
-          {saved ? '再玩一次' : copy.save}
+          {saved ? t('再玩一次', 'Play again') : copy.save}
         </button>
       </div>
     </div>
@@ -952,6 +958,7 @@ function ReflectStage({
 function ManualMemoryForm({ onSave }: {
   onSave: (payload: { request_id: string; title: string; memory: string }) => Promise<void>
 }) {
+  const { t } = useLanguage()
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [memory, setMemory] = useState('')
@@ -971,9 +978,9 @@ function ManualMemoryForm({ onSave }: {
       setTitle('')
       setMemory('')
       setRequestId(crypto.randomUUID())
-      setFeedback('回忆已添加。')
+      setFeedback(t('回忆已添加。', 'Memory added.'))
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : '保存失败，请重试。')
+      setFeedback(error instanceof Error ? error.message : t('保存失败，请重试。', 'Could not save. Try again.'))
     } finally {
       submitting.current = false
       setBusy(false)
@@ -984,22 +991,22 @@ function ManualMemoryForm({ onSave }: {
     <div className="content-card">
       {open ? (
         <>
-          <label className="form-label" htmlFor="memory-title">标题</label>
+          <label className="form-label" htmlFor="memory-title">{t('标题', 'Title')}</label>
           <input id="memory-title" value={title} maxLength={120} disabled={busy}
             onChange={(event) => setTitle(event.target.value)} />
-          <label className="form-label" htmlFor="manual-memory">回忆内容</label>
+          <label className="form-label" htmlFor="manual-memory">{t('回忆内容', 'Memory')}</label>
           <textarea id="manual-memory" value={memory} rows={4} maxLength={1000} disabled={busy}
             onChange={(event) => setMemory(event.target.value)} />
-          <p>时间将记录为保存时刻。</p>
+          <p>{t('时间将记录为保存时刻。', 'Dated when saved.')}</p>
           <div className="button-row">
             <button className="primary-button cool" disabled={busy || !title.trim() || !memory.trim()} onClick={save}>
-              {busy ? '正在保存…' : '添加回忆'}
+              {busy ? t('正在保存…', 'Saving…') : t('添加回忆', 'Add memory')}
             </button>
-            <button className="secondary-button" disabled={busy} onClick={() => { setOpen(false); setFeedback('') }}>取消</button>
+            <button className="secondary-button" disabled={busy} onClick={() => { setOpen(false); setFeedback('') }}>{t('取消', 'Cancel')}</button>
           </div>
         </>
       ) : (
-        <button className="secondary-button cool" onClick={() => { setOpen(true); setFeedback('') }}>新增回忆</button>
+        <button className="secondary-button cool" onClick={() => { setOpen(true); setFeedback('') }}>{t('新增回忆', 'New memory')}</button>
       )}
       {feedback && <p role="status">{feedback}</p>}
     </div>
@@ -1007,6 +1014,7 @@ function ManualMemoryForm({ onSave }: {
 }
 
 function DeleteMemoryButton({ onDelete }: { onDelete: () => Promise<void> }) {
+  const { t } = useLanguage()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -1020,7 +1028,7 @@ function DeleteMemoryButton({ onDelete }: { onDelete: () => Promise<void> }) {
     try {
       await onDelete()
     } catch (error) {
-      setError(error instanceof Error ? error.message : '删除失败，请重试。')
+      setError(error instanceof Error ? error.message : t('删除失败，请重试。', 'Could not delete. Try again.'))
     } finally {
       deleting.current = false
       setBusy(false)
@@ -1031,13 +1039,13 @@ function DeleteMemoryButton({ onDelete }: { onDelete: () => Promise<void> }) {
     <div>
       {confirming ? (
         <>
-          <p>确定删除这条回忆？删除后无法恢复。</p>
+          <p>{t('确定删除这条回忆？删除后无法恢复。', 'Delete this memory permanently?')}</p>
           <div className="button-row">
-            <button className="secondary-button" disabled={busy} onClick={remove}>{busy ? '正在删除…' : '确认删除'}</button>
-            <button className="secondary-button" disabled={busy} onClick={() => { setConfirming(false); setError('') }}>取消</button>
+            <button className="secondary-button" disabled={busy} onClick={remove}>{busy ? t('正在删除…', 'Deleting…') : t('确认删除', 'Confirm deletion')}</button>
+            <button className="secondary-button" disabled={busy} onClick={() => { setConfirming(false); setError('') }}>{t('取消', 'Cancel')}</button>
           </div>
         </>
-      ) : <button className="secondary-button" onClick={() => setConfirming(true)}>删除</button>}
+      ) : <button className="secondary-button" onClick={() => setConfirming(true)}>{t('删除', 'Delete')}</button>}
       {error && <p role="alert">{error}</p>}
     </div>
   )
@@ -1047,6 +1055,7 @@ function MemoryEditor({ memory, onSave }: {
   memory: string
   onSave: (text: string) => Promise<void>
 }) {
+  const { t } = useLanguage()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(memory)
   const [saving, setSaving] = useState(false)
@@ -1061,9 +1070,9 @@ function MemoryEditor({ memory, onSave }: {
     try {
       await onSave(draft.trim())
       setEditing(false)
-      setFeedback('修改已保存。')
+      setFeedback(t('修改已保存。', 'Changes saved.'))
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : '保存失败，请重试。')
+      setFeedback(error instanceof Error ? error.message : t('保存失败，请重试。', 'Could not save. Try again.'))
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -1075,22 +1084,22 @@ function MemoryEditor({ memory, onSave }: {
       {editing ? (
         <>
           <textarea
-            aria-label="编辑记忆"
+            aria-label={t('编辑记忆', 'Edit memory')}
             value={draft}
             maxLength={1000}
             rows={4}
             disabled={saving}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <p>修改后点击保存修改。</p>
+          <p>{t('修改后点击保存修改。', 'Save changes when ready.')}</p>
           <div className="button-row">
             <button className="primary-button cool" onClick={save} disabled={saving || !draft.trim()}>
-              {saving ? '正在保存…' : '保存修改'}
+              {saving ? t('正在保存…', 'Saving…') : t('保存修改', 'Save changes')}
             </button>
             <button className="secondary-button" disabled={saving} onClick={() => {
               setEditing(false)
               setFeedback('')
-            }}>取消</button>
+            }}>{t('取消', 'Cancel')}</button>
           </div>
         </>
       ) : (
@@ -1100,7 +1109,7 @@ function MemoryEditor({ memory, onSave }: {
             setDraft(memory)
             setFeedback('')
             setEditing(true)
-          }}>编辑记忆</button>
+          }}>{t('编辑记忆', 'Edit memory')}</button>
         </>
       )}
       {feedback && <p role="status">{feedback}</p>}

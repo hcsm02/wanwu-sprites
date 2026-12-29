@@ -1282,7 +1282,7 @@ textarea:focus,
   gap: 16px;
 }
 .account-form :is(h1, p, img) { margin: auto; text-align: center; }
-.account-form input {
+.account-form input:not([type=checkbox]) {
   display: block;
   width: 100%;
   margin-top: 6px;
@@ -1292,3 +1292,27 @@ textarea:focus,
   border-radius: 12px;
 }
 .account-form [role=alert] { color: #a23427; }
+
+.language-switch {
+  justify-self: end;
+  color: #24466c;
+  background: white;
+  border: 1px solid #bbc9df;
+  padding: 8px 12px;
+  border-radius: 16px;
+  cursor: pointer;
+}
+.topbar-main { flex-wrap: wrap; }
+.account-form input[type=checkbox] { accent-color: #24466c; }
+
+@media (max-width: 1290px) {
+  .page-glow-right { right: 0; }
+}
+
+@media (max-width: 560px) {
+  .stage-tabs {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stage-tab { padding: 0 8px; gap: 6px; }
+}

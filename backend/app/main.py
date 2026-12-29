@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import timezone
 from typing import Annotated
 
 from dotenv import load_dotenv
@@ -13,9 +12,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from .ai_service import creative_activity, create_memory, recommend_activity, help_write_note, HelpWriteUnavailable
+from .record_output import to_record_out
 from .database import initialize_database, get_db
 from .accounts import CurrentUser, router
-from .models import ActivityRecord, UserSubmission
+from .models import ActivityRecord, RecordSubmission, UserSubmission
 from .schemas import ActivityCard, ActivityContext, ActivityRecordOut, CreateRecordRequest, HelpWriteRequest, HelpWriteResponse, UpdateMemoryRequest, CreateManualMemoryRequest
 
 load_dotenv()
@@ -88,7 +88,7 @@ def _save_record(payload: CreateRecordRequest, db: Session, user_id: int, memory
     if payload.request_id:
         submission = db.get(UserSubmission, (user_id, payload.request_id))
         if submission:
-            return _to_record_out(_owned_record(db, user_id, submission.record_id))
+            return to_record_out(_owned_record(db, user_id, submission.record_id))
 
     memory = memory_text if memory_text is not None else create_memory(
         activity_title=payload.activity.title,
@@ -120,9 +120,9 @@ def _save_record(payload: CreateRecordRequest, db: Session, user_id: int, memory
         submission = db.get(UserSubmission, (user_id, payload.request_id)) if payload.request_id else None
         if submission is None:
             raise
-        return _to_record_out(_owned_record(db, user_id, submission.record_id))
+        return to_record_out(_owned_record(db, user_id, submission.record_id))
     db.refresh(record)
-    return _to_record_out(record)
+    return to_record_out(record)
 
 
 @app.post("/api/records/manual", response_model=ActivityRecordOut)
@@ -144,6 +144,7 @@ def delete_record(record_id: int, db: DbSession, user: CurrentUser) -> Response:
     record = _owned_record(db, user.id, record_id)
     if record is not None:
         db.execute(delete(UserSubmission).where(UserSubmission.record_id == record_id))
+        db.execute(delete(RecordSubmission).where(RecordSubmission.record_id == record_id))
         db.delete(record)
         db.commit()
     return Response(status_code=204)
@@ -157,35 +158,10 @@ def update_memory(record_id: int, payload: UpdateMemoryRequest, db: DbSession, u
     record.ai_memory = payload.ai_memory
     db.commit()
     db.refresh(record)
-    return _to_record_out(record)
+    return to_record_out(record)
 
 
 @app.get("/api/records", response_model=list[ActivityRecordOut])
 def list_records(db: DbSession, user: CurrentUser) -> list[ActivityRecordOut]:
     records = db.scalars(select(ActivityRecord).where(ActivityRecord.user_id == user.id).order_by(ActivityRecord.created_at.desc(), ActivityRecord.id.desc())).all()
-    return [_to_record_out(record) for record in records]
-
-
-def _loads_list(value: str) -> list[str]:
-    if not value:
-        return []
-    try:
-        data = json.loads(value)
-        return data if isinstance(data, list) else []
-    except json.JSONDecodeError:
-        return []
-
-
-def _to_record_out(record: ActivityRecord) -> ActivityRecordOut:
-    return ActivityRecordOut(
-        id=record.id,
-        activity_title=record.activity_title,
-        activity_tags=_loads_list(record.activity_tags),
-        activity_steps=_loads_list(record.activity_steps),
-        activity_question=record.activity_question,
-        record_prompt=record.record_prompt,
-        mood=record.mood,
-        one_line_note=record.one_line_note,
-        ai_memory=record.ai_memory,
-        created_at=record.created_at.replace(tzinfo=timezone.utc) if record.created_at.tzinfo is None else record.created_at,
-    )
+    return [to_record_out(record) for record in records]

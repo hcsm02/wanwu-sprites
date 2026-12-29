@@ -2,6 +2,23 @@ import type { ActivityCard, ActivityContext, ActivityRecord, CreateRecordRequest
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
+// Pin requests to the account opened in this tab, even if another tab signs in.
+const remembered = 'wanwu.remembered'
+if (!sessionStorage.token && localStorage.getItem(remembered)) {
+  sessionStorage.token = localStorage.getItem(remembered)
+}
+
+export function saveSession(token: string, remember: boolean) {
+  sessionStorage.token = token
+  if (remember) localStorage.setItem(remembered, token)
+  else localStorage.removeItem(remembered)
+}
+
+export function clearSession() {
+  if (localStorage.getItem(remembered) === sessionStorage.token) localStorage.removeItem(remembered)
+  sessionStorage.removeItem('token')
+}
+
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = sessionStorage.token
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -16,7 +33,7 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     if (response.status === 401 && token && token === sessionStorage.token) {
-      sessionStorage.removeItem('token')
+      clearSession()
       window.dispatchEvent(new Event('session-expired'))
     }
     throw new Error(typeof body?.detail === 'string' ? body.detail : '请求失败，请检查填写内容后重试')

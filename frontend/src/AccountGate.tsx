@@ -1,10 +1,12 @@
+import { useLanguage, LanguageSwitch } from './Language'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { request } from './api'
+import { request, clearSession, saveSession } from './api'
 
 type User = { nickname: string }
 
 export function AccountGate({ children }: { children: (name: string, logout: () => void) => ReactNode }) {
+  const { t } = useLanguage()
   const [user, setUser] = useState<User | null>(null)
   const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState(Boolean(sessionStorage.token))
@@ -13,13 +15,13 @@ export function AccountGate({ children }: { children: (name: string, logout: () 
   useEffect(() => {
     function expired() {
       setUser(null)
-      setError('登录已过期，请重新登录。')
+      setError(t('登录已过期，请重新登录。', 'Session expired. Sign in again.'))
     }
     window.addEventListener('session-expired', expired)
     let active = true
     if (sessionStorage.token) {
       request<User>('/api/auth/me').then(value => { if (active) setUser(value) })
-        .catch(() => { if (active) setError('无法恢复会话，请重新登录。') })
+        .catch(() => { if (active) setError(t('无法恢复会话，请重新登录。', 'Could not restore your session. Sign in again.')) })
         .finally(() => { if (active) setBusy(false) })
     }
     return () => {
@@ -33,13 +35,15 @@ export function AccountGate({ children }: { children: (name: string, logout: () 
     setBusy(true)
     setError('')
     const body = Object.fromEntries(new FormData(event.currentTarget))
+    const remember = body.remember === "on"
+    delete body.remember
     try {
       const result = await request<{ token: string; user: User }>(register ? '/api/auth/register' : '/api/auth/login',
         { method: 'POST', body: JSON.stringify(body) })
-      sessionStorage.token = result.token
+      saveSession(result.token, remember)
       setUser(result.user)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '请稍后重试')
+      setError(err instanceof Error ? err.message : t('请稍后重试', 'Please try again'))
     } finally {
       setBusy(false)
     }
@@ -51,9 +55,9 @@ export function AccountGate({ children }: { children: (name: string, logout: () 
     try {
       await request('/api/auth/logout', { method: 'POST' })
     } catch {
-      setError('本机已退出，服务器会话可能仍有效。')
+      setError(t('本机已退出，服务器会话可能仍有效。', 'Signed out locally. The server session may still be active.'))
     } finally {
-      sessionStorage.removeItem('token')
+      clearSession()
       setBusy(false)
     }
   }
@@ -61,16 +65,19 @@ export function AccountGate({ children }: { children: (name: string, logout: () 
   if (user) return children(user.nickname, logout)
   return <main className="app-shell">
     <form className="content-card account-form" onSubmit={submit}>
+      <LanguageSwitch />
       <img src="/sprites/play-sprite.png" alt="" width="92" />
-      <h1>玩悟精灵</h1>
-      <p>抽张卡，一起玩。登录后，回忆只对你可见。</p>
-      {register && <label>用户名<input name="username" minLength={3} maxLength={40} required placeholder="至少 3 个字符" /></label>}
-      <label>手机号<input name="phone_number" type="tel" autoComplete="tel" required minLength={6} maxLength={20} /></label>
-      <label>密码<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} required minLength={6} maxLength={120} placeholder="至少 6 个字符" /></label>
+      <h1>{t('玩悟精灵', 'Wanwu Sprites')}</h1>
+      <p>{t('抽张卡，一起玩。登录后，回忆只对你可见。', 'Draw a card and play together. Your memories are private.')}</p>
+      {register && <label>{t('用户名', 'Username')}<input name="username" minLength={3} maxLength={40} required placeholder={t('至少 3 个字符', 'At least 3 characters')} /></label>}
+      {register && <label>{t('昵称（选填）', 'Nickname (optional)')}<input name="nickname" maxLength={80} autoComplete="nickname" /></label>}
+      <label>{t('手机号', 'Phone number')}<input name="phone_number" type="tel" autoComplete="tel" required minLength={6} maxLength={20} /></label>
+      <label>{t('密码', 'Password')}<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} required minLength={6} maxLength={120} placeholder={t('至少 6 个字符', 'At least 6 characters')} /></label>
+      <label><input type="checkbox" name="remember" /> {t('保持登录（仅限私人设备）', 'Stay signed in on this private device')}</label>
       {error && <p role="alert">{error}</p>}
-      <button className="primary-button" disabled={busy}>{busy ? '请稍候…' : register ? '注册并进入' : '登录'}</button>
+      <button className="primary-button" disabled={busy}>{busy ? t('请稍候…', 'Please wait…') : register ? t('注册并进入', 'Create account') : t('登录', 'Sign in')}</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => { setRegister(!register); setError('') }}>
-        {register ? '已有账号，去登录' : '第一次来？创建账号'}
+        {register ? t('已有账号，去登录', 'Already registered? Sign in') : t('第一次来？创建账号', 'New here? Create an account')}
       </button>
     </form>
   </main>

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import OpenAI, OpenAIError
 
 from .schemas import ActivityCard, ActivityContext, HelpWriteRequest, HelpWriteResponse
 
@@ -151,6 +151,25 @@ def _get_client() -> OpenAI | None:
         return OpenAI(api_key=api_key, base_url=base_url)
 
     return OpenAI(api_key=api_key)
+
+
+def check_ai(probe: bool = False) -> str:
+    key, model, _ = _get_ai_settings()
+    if not key or not model:
+        return "unconfigured"
+    if not probe:
+        return "configured"
+    try:
+        client = _get_client()
+        if client is None:
+            return "unconfigured"
+        with client:
+            client.with_options(timeout=8, max_retries=0).chat.completions.create(
+                model=model, messages=[{"role": "user", "content": "Reply OK"}], max_tokens=4
+            )
+        return "reachable"
+    except (OpenAIError, ValueError):
+        return "unavailable"
 
 
 def _score_template(template: ActivityTemplate, context: ActivityContext) -> int:
