@@ -168,7 +168,27 @@ API 新增可选字段，旧调用仍可使用：
 
 ## 从旧版 main 升级
 
-先备份数据库并确认 DATABASE_URL，前后端同步更新。旧版 /api/users/ensure 已停用，请通过注册或登录获取凭证。旧版 deploy.sh 保留在仓库根目录，默认使用 /opt/wanwu-sprites 和端口 8000。运行前确认没有未提交改动，检查端口占用和当前分支。脚本会重置工作区并强制停止占用端口的进程，仅构建前端，需另行配置静态站点。
+先备份数据库并确认 DATABASE_URL，前后端同步更新。旧版 /api/users/ensure 已停用，请通过注册或登录获取凭证。
+
+## Windows 一键发布到现有服务器
+
+在本机 main 修改代码并保存后，双击根目录的 **publish.cmd**。查看将发布的文件，确认不含私人数据、密钥和无关修改后输入 Y。默认包含未忽略的新增、修改及删除，已有暂存内容时会停止。可先自行提交，再运行同一入口。不要在发布过程中修改项目。
+
+在仓库根目录也可运行以下命令。
+
+```powershell
+# 预演，构建和服务器隔离测试，不推送、不切换
+python -B -X utf8 scripts/publish.py --check
+# 自定义提交说明
+python -B -X utf8 scripts/publish.py -m "更新活动内容"
+```
+
+需要 Windows、Python 3.11+、Git、Node/npm、OpenSSH，以及本机已配置的 GitHub 写权限和玩悟精灵专用 SSH 私钥。deploy.sh 是本机 Git Bash 入口。脚本仅用于现有部署，禁止在服务器直接执行旧版部署命令。--yes 用于已经核对改动的非交互发布。
+
+- 构建在 D:\Temp\wanwu-sprites 的独立目录进行。服务器在临时目录以 wanwu 账号运行后端回归，使用临时数据库。生产目录为 /aiModels/wanwu-sprites，数据库、运行配置、虚拟环境及备份均在 app 外。scripts/backup.py 的运行副本单独同步。
+- 远端版本漂移、数据库模型、初始化代码或 Python 依赖变化会阻止常规发布。涉及数据迁移、写操作语义变化时先人工审查并另行制定迁移和恢复方案。
+- 推送后再次核验。切换前调用 wanwu-backup.service，只有后端变化才重启 wanwu-sprites，可能短暂不可用。静态目录独立交换，无需重载 OpenResty。已部署版本见 /aiModels/wanwu-sprites/.published。
+- 切换或站内健康检查异常时尝试回切文件并复查，不自动覆盖数据库或回退 GitHub。外部网络检查失败不触发回切。若推送已成功，修复问题后重新运行即可。需要撤销已发布变更时，对相应提交执行 git revert 后再发布。断电、SSH 中断或回切失败时先核对实际版本、服务和备份，不要强行覆盖。
 
 
 ## 界面语言
