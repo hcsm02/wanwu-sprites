@@ -1,3 +1,4 @@
+import { requestIdForMemory } from './requestId'
 import { LanguageProvider, LanguageSwitch, useLanguage } from './Language'
 import {
   Check,
@@ -225,7 +226,7 @@ export default function App() {
 function Workspace({ name, logout }: { name: string; logout: () => void }) {
   const { locale, t } = useLanguage()
   const [seenKeys, setSeenKeys] = useState<string[]>([])
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const [requestId, setRequestId] = useState(() => requestIdForMemory())
   const saving = useRef(false)
   const drawing = useRef(false)
   const helping = useRef(false)
@@ -313,7 +314,7 @@ function Workspace({ name, logout }: { name: string; logout: () => void }) {
       setNote("")
       setMood("happy")
       setLastRecord(null)
-      setRequestId(crypto.randomUUID())
+      setRequestId(requestIdForMemory())
       setStage('activity')
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.drawError)
@@ -962,7 +963,7 @@ function ManualMemoryForm({ onSave }: {
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [memory, setMemory] = useState('')
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const [requestId, setRequestId] = useState(() => requestIdForMemory())
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState('')
   const submitting = useRef(false)
@@ -977,7 +978,7 @@ function ManualMemoryForm({ onSave }: {
       setOpen(false)
       setTitle('')
       setMemory('')
-      setRequestId(crypto.randomUUID())
+      setRequestId(requestIdForMemory())
       setFeedback(t('回忆已添加。', 'Memory added.'))
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : t('保存失败，请重试。', 'Could not save. Try again.'))
