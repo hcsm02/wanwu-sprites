@@ -69,8 +69,10 @@ def run(path):
                  location=card["tags"][1], materials=card["tags"][2])
     with patch.object(ai_service, "_get_client", return_value=mock), patch.dict(os.environ, OPENAI_MODEL="test"):
         create.side_effect = [response(draft), response({"verdict":"pass"}), response(draft),
-                              response({"verdict":"reject"}), response(dict(draft, minutes=15))]
+                              response({"verdict":"reject"}), response(dict(draft, minutes=15)),
+                              response(draft), response(ai_service.Review.model_json_schema())]
         assert api.post(creative, headers=a, json={}).is_success
+        assert api.post(creative, headers=a, json={}).status_code == 502
         assert api.post(creative, headers=a, json={}).status_code == 502
         assert api.post(creative, headers=a, json={}).status_code == 502
     assert api.post("/api/auth/logout", headers=a).is_success
