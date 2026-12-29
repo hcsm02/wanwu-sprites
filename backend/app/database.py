@@ -10,11 +10,15 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 load_dotenv()
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "sqlite" / "wanwu_sprites.db"
-DEFAULT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+legacy = DEFAULT_DB_PATH.parent.parent / DEFAULT_DB_PATH.name
+if not os.getenv("DATABASE_URL") and legacy.exists():
+    if DEFAULT_DB_PATH.exists():
+        raise RuntimeError("发现两份回忆库，请用 DATABASE_URL 指定要使用的数据库")
+    DEFAULT_DB_PATH = legacy
 
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DEFAULT_DB_PATH}")
 
-if DATABASE_URL.startswith("sqlite:///"):
+if DATABASE_URL.startswith("sqlite:///") and DATABASE_URL != "sqlite:///:memory:":
     raw_path = DATABASE_URL.removeprefix("sqlite:///")
     candidate_path = Path(raw_path)
     if not candidate_path.is_absolute():
@@ -31,23 +35,20 @@ class Base(DeclarativeBase):
     pass
 
 
-def get_database_details() -> dict[str, str | bool | None]:
-    db_path: str | None = None
-    if DATABASE_URL.startswith("sqlite:///"):
-        raw_path = DATABASE_URL.removeprefix("sqlite:///")
-        db_path = str(Path(raw_path).resolve())
-
-    return {
-        "url": DATABASE_URL,
-        "is_sqlite": DATABASE_URL.startswith("sqlite"),
-        "resolved_path": db_path,
-        "path_exists": Path(db_path).exists() if db_path else False,
-    }
-
-
 def get_db():
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
+
+
+def initialize_database():
+    from sqlalchemy import inspect, text
+
+    Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        columns = inspect(conn).get_columns("activity_records")
+        if not any(column["name"] == "user_id" for column in columns):
+            conn.execute(text("ALTER TABLE activity_records ADD COLUMN user_id INTEGER"))
+            conn.execute(text("CREATE INDEX ix_activity_records_user_id ON activity_records(user_id)"))
